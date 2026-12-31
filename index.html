@@ -254,6 +254,20 @@
     <!-- Trình phát nhạc MP3 nền (tự động tải sẵn) -->
     <audio id="bg-music" preload="auto" loop playsinline></audio>
 
+    <!-- Input chọn file MP3 dự phòng (chỉ hiện nút khi chưa tìm thấy file nhạc cùng thư mục) -->
+    <input id="manual-music-input" type="file" accept="audio/*" class="hidden">
+
+    <!-- Thanh nhắc nhỏ chỉ hiện trong màn hình video khi chưa tìm thấy file MP3 -->
+    <div id="missing-music-pill" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-3.5 py-2 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs shadow-2xl backdrop-blur-md max-w-[92vw]">
+        <span class="truncate">Chưa thấy <strong class="text-amber-200">tet-dong-day-remix.mp3</strong></span>
+        <button id="btn-pick-music" type="button" class="shrink-0 px-3 py-1.5 rounded-full bg-amber-400/25 hover:bg-amber-400/40 border border-amber-300/50 text-amber-100 font-semibold transition cursor-pointer">
+            Chọn MP3
+        </button>
+        <button id="btn-dismiss-music-pill" type="button" aria-label="Đóng" class="shrink-0 w-6 h-6 rounded-full hover:bg-white/15 flex items-center justify-center text-amber-200/80 transition cursor-pointer">
+            ×
+        </button>
+    </div>
+
     <!-- Thông báo nổi (thay cho alert) -->
     <div id="toast-msg" class="px-5 py-2.5 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs sm:text-sm shadow-2xl backdrop-blur-md pointer-events-none">
         Đã tải nhạc thành công!
@@ -465,15 +479,89 @@
            ========================================================================= */
         // Đặt file nhạc bạn vừa gửi cùng thư mục với index.html và đổi tên thành "tet-dong-day-remix.mp3"
         // (hoặc dán link trực tiếp file MP3 trên host vào đây) để web tự động phát đúng bài này:
-        const CUSTOM_MUSIC_URL = "./tet-dong-day-remix.mp3";
-        const MUSIC_CANDIDATES = [
-            CUSTOM_MUSIC_URL,
-            "./tet-dong-day-remix.mp3.mp3",
-            encodeURI("./Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ] (1).mp3"),
-            "./tet-dong-day-remix.MP3",
-            "./music.mp3",
-            "./nhac.mp3"
-        ];
+        const CUSTOM_MUSIC_URL = "tet-dong-day-remix.mp3";
+        const ORIGINAL_FILE_NAME = "Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ] (1).mp3";
+
+        function isAbsoluteHttpUrl(url) {
+            return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+        }
+
+        // Phát hiện môi trường xem trước nội bộ (about:srcdoc, data:, blob:) không chứa file MP3 cục bộ
+        function isInlinePreviewEnv() {
+            try {
+                const href = String(window.location.href || "");
+                const protocol = String(window.location.protocol || "");
+                if (!/^https?:$|^file:$/i.test(protocol)) return true;
+                if (/^(about:|data:|blob:|javascript:)/i.test(href)) return true;
+                return false;
+            } catch (e) {
+                return true;
+            }
+        }
+
+        function buildMusicCandidates() {
+            if (isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                return [CUSTOM_MUSIC_URL.trim()];
+            }
+
+            // Không dò đường dẫn tương đối khi chạy trong Preview nội bộ (tránh lỗi hàng loạt)
+            if (isInlinePreviewEnv()) {
+                return [];
+            }
+
+            const rawList = [
+                CUSTOM_MUSIC_URL,
+                "./" + CUSTOM_MUSIC_URL,
+                "tet-dong-day-remix.mp3.mp3",
+                "tet-dong-day-remix.MP3",
+                "Tet-dong-day-remix.mp3",
+                "tet_dong_day_remix.mp3",
+                ORIGINAL_FILE_NAME,
+                "Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ].mp3",
+                "music.mp3",
+                "nhac.mp3",
+                "tet.mp3"
+            ];
+
+            // Bổ sung cả biến thể chuẩn Unicode NFC và NFD cho tên file tiếng Việt
+            try {
+                rawList.push(ORIGINAL_FILE_NAME.normalize("NFC"));
+                rawList.push(ORIGINAL_FILE_NAME.normalize("NFD"));
+            } catch (e) {}
+
+            // Đảm bảo base URL kết thúc bằng "/" khi chạy trên thư mục con (ví dụ /index3)
+            let baseHref = "";
+            try {
+                baseHref = window.location.href.split("#")[0].split("?")[0];
+                if (!baseHref.endsWith("/") && !/\.html?$/i.test(baseHref)) {
+                    baseHref += "/";
+                }
+            } catch (e) {
+                baseHref = "";
+            }
+
+            const urlSet = new Set();
+            rawList.forEach((item) => {
+                if (!item) return;
+                if (isAbsoluteHttpUrl(item)) {
+                    urlSet.add(item.trim());
+                    return;
+                }
+                const clean = item.replace(/^(\.\/)+/, "");
+                // Mã hóa từng đoạn đường dẫn (xử lý cả dấu tiếng Việt, khoảng trắng và dấu [ ])
+                const encodedPath = clean.split("/").map((seg) => encodeURIComponent(seg)).join("/");
+                if (baseHref) {
+                    try {
+                        urlSet.add(new URL(encodedPath, baseHref).href);
+                        return;
+                    } catch (e) {}
+                }
+                urlSet.add(encodedPath);
+            });
+            return Array.from(urlSet);
+        }
+
+        const MUSIC_CANDIDATES = buildMusicCandidates();
 
         // Khóa đến đúng 00:00:00 ngày 01/01/2027
         const TARGET_UNLOCK_TIME = new Date(2027, 0, 1, 0, 0, 0).getTime();
@@ -493,13 +581,13 @@
         const stageVideo = document.getElementById("stage-video");
         const toastEl = document.getElementById("toast-msg");
 
-        function showToast(text) {
+        function showToast(text, duration = 2800) {
             toastEl.textContent = text;
             toastEl.classList.add("show");
             clearTimeout(showToast._timer);
             showToast._timer = setTimeout(() => {
                 toastEl.classList.remove("show");
-            }, 2800);
+            }, duration);
         }
 
         function switchStage(nextStage) {
@@ -507,6 +595,7 @@
             stageLock.classList.toggle("stage-hidden", nextStage !== "lock");
             stageInput.classList.toggle("stage-hidden", nextStage !== "input");
             stageVideo.classList.toggle("stage-hidden", nextStage !== "video");
+            updateMissingMusicPill();
 
             if (nextStage === "input") {
                 stopMusic();
@@ -563,161 +652,33 @@
         }
 
         /* =========================================================================
-           3. WEB AUDIO API: NHẠC NỀN "TẾT ĐONG ĐẦY REMIX" 128 BPM + HỖ TRỢ FILE MP3
+           3. PHÁT TRỰC TIẾP FILE MP3 CỦA BẠN & HIỆU ỨNG NỔ PHÁO HOA (ĐÃ GỠ NHẠC TỰ TẠO)
            ========================================================================= */
         let audioCtx = null;
-        let remixTimer = null;
-        let remixStep = 0;
         const customAudioEl = document.getElementById("bg-music");
+        const missingMusicPill = document.getElementById("missing-music-pill");
+        const manualMusicInput = document.getElementById("manual-music-input");
+        const btnPickMusic = document.getElementById("btn-pick-music");
+        const btnDismissMusicPill = document.getElementById("btn-dismiss-music-pill");
         let musicCandidateIdx = 0;
         let customMusicReady = false;
         let customMusicFailedAll = false;
+        let customMusicManualSelected = false;
+        let manualObjectUrl = "";
+        let musicPillDismissed = false;
         let wantCustomPlay = false;
+        let loadedMusicUrl = "";
+        let failedUrls = [];
 
-        // Giai điệu Tết Đong Đầy Remix tươi vui, ngũ cung rộn ràng (128 BPM - 16th notes)
-        const tetLeadMelody = [
-            659.25, 0, 783.99, 880.00,  1046.50, 0, 880.00, 783.99,
-            659.25, 783.99, 587.33, 0,  523.25, 0, 587.33, 659.25,
-            783.99, 0, 880.00, 1046.50, 1174.66, 0, 1046.50, 880.00,
-            783.99, 0, 659.25, 783.99,  1046.50, 0, 0, 0,
-            880.00, 0, 1046.50, 880.00, 783.99, 0, 659.25, 587.33,
-            523.25, 659.25, 783.99, 0,  880.00, 0, 783.99, 659.25,
-            587.33, 0, 659.25, 783.99,  880.00, 0, 783.99, 587.33,
-            523.25, 0, 523.25, 659.25,  783.99, 0, 0, 0
-        ];
-
-        // Bassline EDM nảy (off-beat bounce) theo vòng hợp âm C - G - Am - F
-        const tetBassNotes = [
-            130.81, 130.81, 196.00, 196.00,
-            220.00, 220.00, 174.61, 174.61
-        ];
-
-        function ensureAudio() {
-            try {
-                if (!audioCtx) {
-                    const AC = window.AudioContext || window.webkitAudioContext;
-                    if (AC) audioCtx = new AC();
-                }
-                if (audioCtx && audioCtx.state === "suspended") {
-                    audioCtx.resume();
-                }
-            } catch (e) {}
-        }
-
-        function playKick(now) {
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(145, now);
-            osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
-
-            gain.gain.setValueAtTime(0.32, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now);
-            osc.stop(now + 0.19);
-        }
-
-        function playClap(now) {
-            const len = Math.floor(audioCtx.sampleRate * 0.09);
-            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-            const data = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) {
-                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.025));
-            }
-            const src = audioCtx.createBufferSource();
-            src.buffer = buf;
-
-            const filter = audioCtx.createBiquadFilter();
-            filter.type = "bandpass";
-            filter.frequency.value = 1400;
-
-            const gain = audioCtx.createGain();
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-
-            src.connect(filter);
-            filter.connect(gain);
-            gain.connect(audioCtx.destination);
-            src.start(now);
-        }
-
-        function playHiHat(now, accent = false) {
-            const len = Math.floor(audioCtx.sampleRate * 0.04);
-            const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-            const data = buf.getChannelData(0);
-            for (let i = 0; i < len; i++) {
-                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.01));
-            }
-            const src = audioCtx.createBufferSource();
-            src.buffer = buf;
-
-            const filter = audioCtx.createBiquadFilter();
-            filter.type = "highpass";
-            filter.frequency.value = 7000;
-
-            const gain = audioCtx.createGain();
-            gain.gain.setValueAtTime(accent ? 0.07 : 0.035, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-
-            src.connect(filter);
-            filter.connect(gain);
-            gain.connect(audioCtx.destination);
-            src.start(now);
-        }
-
-        function playBounceBass(now, freq) {
-            const osc = audioCtx.createOscillator();
-            const filter = audioCtx.createBiquadFilter();
-            const gain = audioCtx.createGain();
-
-            osc.type = "sawtooth";
-            osc.frequency.setValueAtTime(freq, now);
-
-            filter.type = "lowpass";
-            filter.frequency.setValueAtTime(520, now);
-            filter.frequency.exponentialRampToValueAtTime(160, now + 0.14);
-
-            gain.gain.setValueAtTime(0.14, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-
-            osc.connect(filter);
-            filter.connect(gain);
-            gain.connect(audioCtx.destination);
-            osc.start(now);
-            osc.stop(now + 0.16);
-        }
-
-        function playTetLead(now, freq) {
-            const osc = audioCtx.createOscillator();
-            const bell = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(freq, now);
-
-            bell.type = "sine";
-            bell.frequency.setValueAtTime(freq * 2, now);
-
-            gain.gain.setValueAtTime(0.001, now);
-            gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-
-            const bellGain = audioCtx.createGain();
-            bellGain.gain.setValueAtTime(0.035, now);
-            bellGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-
-            osc.connect(gain);
-            bell.connect(bellGain);
-            bellGain.connect(gain);
-            gain.connect(audioCtx.destination);
-
-            osc.start(now);
-            bell.start(now);
-            osc.stop(now + 0.3);
-            bell.stop(now + 0.18);
+        function updateMissingMusicPill() {
+            if (!missingMusicPill) return;
+            const shouldShow =
+                currentStage === "video" &&
+                customMusicFailedAll &&
+                !customMusicReady &&
+                !customMusicManualSelected &&
+                !musicPillDismissed;
+            missingMusicPill.classList.toggle("hidden", !shouldShow);
         }
 
         function playFireworkBoom() {
@@ -749,115 +710,145 @@
             } catch (e) {}
         }
 
-        function tickRemixStep() {
-            if (!soundEnabled || !audioCtx || currentStage !== "video" || !isVideoPlaying || customMusicReady) return;
-            try {
-                const now = audioCtx.currentTime;
-                const s = remixStep % 64;
-                const beat16 = s % 16;
-
-                if (beat16 % 4 === 0) playKick(now);
-                if (beat16 === 4 || beat16 === 12) playClap(now);
-                if (beat16 % 2 === 0) playHiHat(now, beat16 % 4 === 2);
-                if (beat16 % 4 === 2) {
-                    const chordIdx = Math.floor(s / 8) % tetBassNotes.length;
-                    playBounceBass(now, tetBassNotes[chordIdx]);
-                }
-                const leadFreq = tetLeadMelody[s];
-                if (leadFreq > 0) playTetLead(now, leadFreq);
-
-                remixStep++;
-            } catch (e) {}
-        }
-
-        function startSynthFallback() {
-            if (remixTimer) return;
-            remixStep = 0;
-            // 136 BPM Vinahouse => 16th note = 60 / 136 / 4 ≈ 110ms
-            remixTimer = setInterval(tickRemixStep, 110);
-        }
-
-        // Thử lần lượt các tên file MP3 khả dĩ để tự khắc phục lỗi Windows ẩn đuôi .mp3 hoặc giữ tên gốc
-        function tryNextMusicCandidate() {
-            if (!customAudioEl) {
-                customMusicFailedAll = true;
-                if (wantCustomPlay && currentStage === "video" && isVideoPlaying) startSynthFallback();
+        function attemptPlayCustomAudio(resetTime = false) {
+            if (!customAudioEl || !soundEnabled || !wantCustomPlay || currentStage !== "video" || !isVideoPlaying) {
                 return;
             }
-            if (musicCandidateIdx >= MUSIC_CANDIDATES.length) {
+            if (resetTime && customAudioEl.readyState >= 1 && customAudioEl.currentTime > 0) {
+                try {
+                    customAudioEl.currentTime = 0;
+                } catch (e) {}
+            }
+            customAudioEl.volume = 1.0;
+            const p = customAudioEl.play();
+            if (p && typeof p.catch === "function") {
+                p.catch((err) => {
+                    console.info("Trình duyệt tạm chặn phát tự động, chạm màn hình để bật nhạc:", err);
+                });
+            }
+        }
+
+        function reportMissingMusic() {
+            if (isInlinePreviewEnv() && !isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                console.info("Đang chạy ở chế độ xem trước nội bộ (không có file MP3 đi kèm). Hãy bấm 'Chọn MP3' trong màn hình video để nghe thử nhạc của bạn.");
+            } else {
+                console.info("Chưa tìm thấy file nhạc MP3 cùng thư mục với index.html. Đã kiểm tra:", failedUrls);
+            }
+            updateMissingMusicPill();
+        }
+
+        // Thử lần lượt các tên file MP3 khả dĩ (không tự ý phát nhạc synth thay thế)
+        function tryNextMusicCandidate() {
+            if (!customAudioEl || customMusicManualSelected) return;
+            if (MUSIC_CANDIDATES.length === 0 || musicCandidateIdx >= MUSIC_CANDIDATES.length) {
                 customMusicReady = false;
                 customMusicFailedAll = true;
-                if (wantCustomPlay && currentStage === "video" && isVideoPlaying) {
-                    startSynthFallback();
-                }
+                reportMissingMusic();
                 return;
             }
-            customAudioEl.src = MUSIC_CANDIDATES[musicCandidateIdx];
-            customAudioEl.load();
+            try {
+                customAudioEl.src = MUSIC_CANDIDATES[musicCandidateIdx];
+                customAudioEl.load();
+            } catch (e) {
+                failedUrls.push(MUSIC_CANDIDATES[musicCandidateIdx]);
+                musicCandidateIdx++;
+                tryNextMusicCandidate();
+            }
         }
 
         function initCustomMusicPreload() {
             if (!customAudioEl) return;
 
-            customAudioEl.addEventListener("canplay", () => {
+            const onReady = () => {
+                if (customMusicReady) return;
                 customMusicReady = true;
                 customMusicFailedAll = false;
-                if (wantCustomPlay && soundEnabled && currentStage === "video" && isVideoPlaying) {
-                    if (remixTimer) {
-                        clearInterval(remixTimer);
-                        remixTimer = null;
-                    }
-                    if (customAudioEl.paused) {
-                        customAudioEl.play().catch(() => {});
-                    }
+                loadedMusicUrl = customAudioEl.currentSrc || customAudioEl.src;
+                updateMissingMusicPill();
+                if (wantCustomPlay && customAudioEl.paused) {
+                    attemptPlayCustomAudio(false);
                 }
-            });
+            };
+
+            customAudioEl.addEventListener("loadeddata", onReady);
+            customAudioEl.addEventListener("canplay", onReady);
+            customAudioEl.addEventListener("canplaythrough", onReady);
 
             customAudioEl.addEventListener("error", () => {
+                // Nếu người dùng tự chọn file từ máy mà vẫn lỗi định dạng
+                if (customMusicManualSelected) {
+                    customMusicReady = false;
+                    customMusicFailedAll = true;
+                    customMusicManualSelected = false;
+                    showToast("File âm thanh này không phát được. Hãy chọn file MP3 khác nhé!", 4500);
+                    updateMissingMusicPill();
+                    return;
+                }
                 if (customMusicReady) return;
+                const badSrc = MUSIC_CANDIDATES[musicCandidateIdx] || customAudioEl.currentSrc || customAudioEl.src;
+                if (badSrc) failedUrls.push(badSrc);
                 musicCandidateIdx++;
                 tryNextMusicCandidate();
             });
+
+            if (btnPickMusic && manualMusicInput) {
+                btnPickMusic.addEventListener("click", () => {
+                    manualMusicInput.click();
+                });
+
+                manualMusicInput.addEventListener("change", (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    try {
+                        if (manualObjectUrl) {
+                            URL.revokeObjectURL(manualObjectUrl);
+                        }
+                        manualObjectUrl = URL.createObjectURL(file);
+                        customMusicManualSelected = true;
+                        customMusicReady = false;
+                        customMusicFailedAll = false;
+                        wantCustomPlay = true;
+                        customAudioEl.src = manualObjectUrl;
+                        customAudioEl.load();
+                        attemptPlayCustomAudio(true);
+                        updateMissingMusicPill();
+                        showToast(`Đang phát: ${file.name} 🎵`, 3500);
+                    } catch (err) {
+                        showToast("Không thể đọc file nhạc đã chọn. Vui lòng thử lại!", 4000);
+                    } finally {
+                        manualMusicInput.value = "";
+                    }
+                });
+            }
+
+            if (btnDismissMusicPill) {
+                btnDismissMusicPill.addEventListener("click", () => {
+                    musicPillDismissed = true;
+                    updateMissingMusicPill();
+                });
+            }
 
             tryNextMusicCandidate();
         }
 
         function startMusic() {
-            stopMusic();
             ensureAudio();
             wantCustomPlay = true;
 
-            if (customAudioEl && !customMusicFailedAll) {
-                if (customMusicReady) {
-                    customAudioEl.currentTime = 0;
-                    customAudioEl.volume = 1.0;
-                    const p = customAudioEl.play();
-                    if (p && typeof p.catch === "function") {
-                        p.catch(() => {
-                            startSynthFallback();
-                        });
-                    }
-                    return;
-                } else {
-                    customAudioEl.volume = 1.0;
-                    const p = customAudioEl.play();
-                    if (p && typeof p.catch === "function") {
-                        p.catch(() => {});
-                    }
-                    return;
-                }
+            if (customMusicFailedAll && !customMusicManualSelected) {
+                musicPillDismissed = false;
+                updateMissingMusicPill();
+                return;
             }
 
-            startSynthFallback();
+            if (customAudioEl && (customMusicReady || customMusicManualSelected || MUSIC_CANDIDATES.length > 0)) {
+                attemptPlayCustomAudio(customMusicReady);
+            }
         }
 
         function stopMusic() {
             wantCustomPlay = false;
-            if (remixTimer) {
-                clearInterval(remixTimer);
-                remixTimer = null;
-            }
-            if (customAudioEl) {
+            if (customAudioEl && !customAudioEl.paused) {
                 customAudioEl.pause();
             }
         }
@@ -1532,8 +1523,11 @@
 
             window.addEventListener("pointerdown", (e) => {
                 if (currentStage !== "video") return;
-                if (e.target && e.target.closest("button, input")) return;
+                if (e.target && e.target.closest("button, input, label, #missing-music-pill")) return;
                 ensureAudio();
+                if (customMusicReady && customAudioEl && customAudioEl.paused && wantCustomPlay) {
+                    attemptPlayCustomAudio(false);
+                }
                 const nx = (e.clientX / window.innerWidth - 0.5) * 34;
                 const ny = -(e.clientY / window.innerHeight - 0.5) * 20;
                 spawn3DFirework(nx, ny, -14 - Math.random() * 10, Math.random() > 0.5 ? "chrysanthemum" : "willow");
