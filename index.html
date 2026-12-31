@@ -1,0 +1,2042 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chúc Mừng Năm Mới 2027 - Trải Nghiệm 3D</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Three.js r128 cho không gian 3D WebGL -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Google Fonts: Sang trọng & Nghệ thuật -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Dancing+Script:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --gold-light: #fff3c4;
+            --gold-mid: #f7c948;
+            --gold-deep: #c98a12;
+            --crimson: #b91c1c;
+            --midnight: #05030a;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, #1d0c2e 0%, #0d0618 45%, #040208 100%);
+            font-family: 'Be Vietnam Pro', sans-serif;
+            color: #fff7ed;
+            user-select: none;
+        }
+
+        .font-luxury {
+            font-family: 'Playfair Display', serif;
+        }
+
+        .font-script {
+            font-family: 'Dancing Script', cursive;
+        }
+
+        /* Canvas 3D toàn màn hình */
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 0;
+        }
+
+        /* Ánh sáng cực quang nền mềm mại */
+        .aurora-glow {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 1;
+            background:
+                radial-gradient(ellipse 65% 40% at 20% 15%, rgba(234, 179, 8, 0.12), transparent 70%),
+                radial-gradient(ellipse 55% 45% at 82% 80%, rgba(225, 29, 72, 0.16), transparent 70%),
+                radial-gradient(ellipse 50% 35% at 50% 50%, rgba(168, 85, 247, 0.08), transparent 75%);
+        }
+
+        /* Chữ vàng ánh kim sang trọng */
+        .text-champagne {
+            background: linear-gradient(180deg, #fffbe6 0%, #fde047 45%, #f59e0b 85%, #d97706 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .text-glow-gold {
+            filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.45));
+        }
+
+        .text-glow-script {
+            text-shadow: 0 0 24px rgba(251, 113, 133, 0.65), 0 0 42px rgba(251, 191, 36, 0.4);
+        }
+
+        /* Thẻ kính pha lê cao cấp */
+        .crystal-card {
+            background: linear-gradient(145deg, rgba(24, 12, 38, 0.72), rgba(12, 6, 22, 0.84));
+            border: 1px solid rgba(253, 224, 71, 0.28);
+            box-shadow:
+                0 20px 60px rgba(0, 0, 0, 0.65),
+                inset 0 1px 0 rgba(255, 255, 255, 0.15),
+                0 0 45px rgba(245, 158, 11, 0.12);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-radius: 1.75rem;
+        }
+
+        /* Nút bấm hiệu ứng ánh sáng chạy qua */
+        .btn-magic {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(135deg, #d97706 0%, #e11d48 52%, #b45309 100%);
+            background-size: 200% 200%;
+            box-shadow: 0 10px 28px rgba(225, 29, 72, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: transform 0.22s ease, box-shadow 0.22s ease, background-position 0.4s ease;
+        }
+
+        .btn-magic::after {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -75%;
+            width: 55%;
+            height: 200%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            transform: rotate(24deg);
+            animation: shimmerSweep 3.2s infinite ease-in-out;
+        }
+
+        .btn-magic:hover {
+            transform: translateY(-2px) scale(1.02);
+            background-position: 100% 0;
+            box-shadow: 0 14px 36px rgba(251, 191, 36, 0.45);
+        }
+
+        .btn-magic:active {
+            transform: scale(0.98);
+        }
+
+        @keyframes shimmerSweep {
+            0% { left: -75%; }
+            45%, 100% { left: 135%; }
+        }
+
+        /* Các lớp giai đoạn */
+        .stage-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+            transition: opacity 0.85s ease, transform 0.85s ease, visibility 0.85s ease;
+        }
+
+        .stage-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(1.03);
+            visibility: hidden;
+        }
+
+        /* Khung đếm ngược */
+        .time-box {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+            box-shadow: inset 0 0 18px rgba(251, 191, 36, 0.08);
+            border-radius: 1rem;
+        }
+
+        /* Ổ khóa phát sáng */
+        .lock-halo {
+            animation: pulseHalo 2.8s infinite ease-in-out;
+        }
+
+        @keyframes pulseHalo {
+            0%, 100% {
+                box-shadow: 0 0 22px rgba(251, 191, 36, 0.35), inset 0 0 12px rgba(251, 191, 36, 0.25);
+                transform: scale(1);
+            }
+            50% {
+                box-shadow: 0 0 42px rgba(251, 191, 36, 0.65), inset 0 0 22px rgba(251, 191, 36, 0.45);
+                transform: scale(1.05);
+            }
+        }
+
+        /* Các phân cảnh điện ảnh 3D */
+        .cinema-scene {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 1.5rem;
+            opacity: 0;
+            transform: translateY(22px) scale(0.97);
+            transition: opacity 1.15s ease, transform 1.15s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+
+        .cinema-scene.active {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+
+        .cinema-scene.exit {
+            opacity: 0;
+            transform: translateY(-20px) scale(1.03);
+        }
+
+        /* Thẻ giải mã chữ cái tên */
+        .acrostic-card {
+            background: rgba(18, 9, 32, 0.66);
+            border: 1px solid rgba(253, 224, 71, 0.28);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 1rem;
+            padding: 0.7rem 0.95rem;
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            opacity: 0;
+            transform: translateY(18px);
+            transition: opacity 0.65s ease, transform 0.65s ease;
+        }
+
+        .acrostic-card.revealed {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Toast thông báo nhỏ */
+        #toast-msg {
+            position: fixed;
+            top: 1.25rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(-140%);
+            z-index: 60;
+            transition: transform 0.35s ease, opacity 0.35s ease;
+            opacity: 0;
+        }
+
+        #toast-msg.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas 3D WebGL -->
+    <canvas id="bg-canvas"></canvas>
+    <div class="aurora-glow"></div>
+
+    <!-- Trình phát nhạc MP3 nền (tự động tải sẵn & tự phát khi vừa vào) -->
+    <audio id="bg-music" preload="auto" autoplay loop playsinline></audio>
+
+    <!-- Thông báo nổi (thay cho alert) -->
+    <div id="toast-msg" class="px-5 py-2.5 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs sm:text-sm shadow-2xl backdrop-blur-md pointer-events-none">
+        Chào mừng năm mới 2027!
+    </div>
+
+    <!-- =====================================================================
+         GIAI ĐOẠN 1: KHÓA THỜI GIAN ĐẾN 00:00:00 NGÀY 01/01/2027
+         ===================================================================== -->
+    <section id="stage-lock" class="stage-layer">
+        <div class="crystal-card p-7 sm:p-10 max-w-lg w-full text-center space-y-6">
+            <!-- Biểu tượng ổ khóa vàng phát sáng -->
+            <div class="mx-auto w-20 h-20 rounded-full bg-amber-500/15 border border-amber-300/50 flex items-center justify-center lock-halo">
+                <svg class="w-9 h-9 text-amber-300" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                </svg>
+            </div>
+
+            <div class="space-y-2">
+                <p class="text-amber-300/85 uppercase tracking-[0.3em] text-[11px] sm:text-xs font-semibold">
+                    ✦ Món Quà Bí Mật Năm Mới ✦
+                </p>
+                <h1 class="font-luxury text-2xl sm:text-4xl font-bold text-champagne text-glow-gold leading-snug">
+                    Chưa Đến Giờ Mở Khóa
+                </h1>
+                <p class="text-rose-100/80 text-sm sm:text-base leading-relaxed">
+                    Cánh cổng phép màu 3D sẽ tự động mở ra đúng khoảnh khắc <strong class="text-amber-200">00:00 — 01/01/2027</strong>.
+                </p>
+            </div>
+
+            <!-- Đồng hồ đếm ngược -->
+            <div class="grid grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+                <div class="time-box py-3 px-2">
+                    <div id="cd-days" class="font-luxury text-2xl sm:text-3xl font-bold text-champagne">00</div>
+                    <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-200/70 mt-1">Ngày</div>
+                </div>
+                <div class="time-box py-3 px-2">
+                    <div id="cd-hours" class="font-luxury text-2xl sm:text-3xl font-bold text-champagne">00</div>
+                    <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-200/70 mt-1">Giờ</div>
+                </div>
+                <div class="time-box py-3 px-2">
+                    <div id="cd-minutes" class="font-luxury text-2xl sm:text-3xl font-bold text-champagne">00</div>
+                    <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-200/70 mt-1">Phút</div>
+                </div>
+                <div class="time-box py-3 px-2">
+                    <div id="cd-seconds" class="font-luxury text-2xl sm:text-3xl font-bold text-champagne">00</div>
+                    <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-200/70 mt-1">Giây</div>
+                </div>
+            </div>
+
+            <p class="text-xs text-amber-200/65 italic">
+                Giữ nguyên trang này để đón khoảnh khắc bùng nổ ánh sáng lúc 00:00:00
+            </p>
+        </div>
+
+        <!-- Nút xem trước tạm thời để kiểm tra trước 00:00 -->
+        <button id="btn-preview-unlock" type="button" class="fixed bottom-4 right-4 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-amber-200/80 text-xs backdrop-blur-md transition cursor-pointer">
+            Xem thử trước 00:00 ✨
+        </button>
+    </section>
+
+    <!-- =====================================================================
+         GIAI ĐOẠN 2: MÀN HÌNH NHẬP TÊN BẮT MẮT
+         ===================================================================== -->
+    <section id="stage-input" class="stage-layer stage-hidden">
+        <div class="crystal-card p-7 sm:p-10 max-w-md w-full text-center space-y-6">
+            <div class="space-y-2">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/35 text-amber-200 text-[11px] uppercase tracking-[0.28em] font-semibold">
+                    ✦ Chào Xuân 2027 ✦
+                </span>
+                <h1 class="font-luxury text-3xl sm:text-4xl font-bold text-champagne text-glow-gold leading-tight pt-1">
+                    Quà Năm Mới Dành Cho Bạn
+                </h1>
+            </div>
+
+            <form id="name-form" class="space-y-4" novalidate>
+                <div class="text-left space-y-1.5">
+                    <label for="user-name-input" class="block text-xs uppercase tracking-[0.22em] text-amber-200/85 pl-1">
+                        Nhập tên của bạn
+                    </label>
+                    <input
+                        id="user-name-input"
+                        type="text"
+                        maxlength="32"
+                        autocomplete="off"
+                        placeholder="Ví dụ: Minh Anh, Hoàng Nam..."
+                        class="w-full px-5 py-3.5 rounded-2xl bg-black/45 border border-amber-300/35 focus:border-amber-300 focus:ring-2 focus:ring-amber-300/30 text-amber-50 placeholder-amber-100/35 text-base outline-none transition"
+                    >
+                    <p id="input-error" class="text-xs text-rose-300 pl-1 hidden">
+                        Vui lòng nhập tên của bạn trước khi gửi nhé ✨
+                    </p>
+                </div>
+
+                <button type="submit" class="btn-magic w-full py-3.5 px-6 rounded-2xl text-white font-semibold text-base tracking-wide cursor-pointer flex items-center justify-center gap-2">
+                    <span>Gửi</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- =====================================================================
+         GIAI ĐOẠN 3: TRÌNH CHIẾU VIDEO 3D ĐIỆN ẢNH 60 GIÂY (KHÔNG CÓ THANH TIẾN ĐỘ)
+         ===================================================================== -->
+    <section id="stage-video" class="stage-layer stage-hidden pointer-events-none">
+
+        <!-- CẢNH 1 (0s - 10s): Khởi hành bay xuyên ngân hà cùng những dòng chữ 3D bay bổng -->
+        <div id="scene-1" class="cinema-scene">
+            <p class="text-amber-200/85 uppercase tracking-[0.4em] text-xs sm:text-sm mb-3 font-medium">
+                Khoảnh Khắc Giao Thời 2027
+            </p>
+            <h2 class="font-luxury text-3xl sm:text-5xl md:text-6xl font-bold text-champagne text-glow-gold leading-snug max-w-3xl">
+                Tết Đong Đầy — Xuân Rực Rỡ
+            </h2>
+            <p class="font-script text-3xl sm:text-5xl text-rose-200 text-glow-script mt-3">
+                Dành riêng cho <span class="display-name"></span>
+            </p>
+        </div>
+
+        <!-- CẢNH 2 (10s - 22s): Hạt 3D hội tụ thành "2027" + Chữ vàng ánh kim -->
+        <div id="scene-2" class="cinema-scene justify-between py-12 sm:py-16">
+            <div class="space-y-2 mt-2 sm:mt-4">
+                <p class="text-amber-200/90 uppercase tracking-[0.42em] text-xs sm:text-sm font-semibold">
+                    ✦ Khai Xuân Đại Cát ✦
+                </p>
+                <h2 class="font-luxury text-3xl sm:text-5xl md:text-6xl font-extrabold text-champagne text-glow-gold tracking-wide">
+                    CHÚC MỪNG NĂM MỚI 2027
+                </h2>
+            </div>
+
+            <!-- Khoảng trống ở giữa để chiêm ngưỡng khối hạt 3D "2027" xoay rực rỡ -->
+            <div class="mb-2 sm:mb-4">
+                <p class="text-rose-100/80 text-xs sm:text-sm uppercase tracking-[0.3em] mb-1">Gửi trọn yêu thương đến</p>
+                <div class="font-script text-4xl sm:text-6xl md:text-7xl text-amber-200 text-glow-script display-name"></div>
+            </div>
+        </div>
+
+        <!-- CẢNH 3 (22s - 36s): Giải mã từng chữ cái trong tên & Lời chúc thơ mộng -->
+        <div id="scene-3" class="cinema-scene px-4">
+            <div class="max-w-3xl w-full space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto py-2">
+                <div class="space-y-1">
+                    <p class="text-amber-300/85 uppercase tracking-[0.32em] text-[11px] sm:text-xs font-semibold">
+                        ✦ Thông Điệp May Mắn Từ Tên Bạn ✦
+                    </p>
+                    <h3 class="font-luxury text-2xl sm:text-4xl font-bold text-champagne text-glow-gold">
+                        Năm 2027 Của <span class="font-script text-3xl sm:text-5xl text-rose-200 ml-1 display-name"></span>
+                    </h3>
+                </div>
+
+                <!-- Lưới thẻ giải mã chữ cái xuất hiện lần lượt -->
+                <div id="acrostic-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 text-left max-w-2xl mx-auto">
+                    <!-- Tạo động bằng JS -->
+                </div>
+
+                <!-- Câu chúc thơ mộng thay đổi mượt mà -->
+                <p id="poetic-wish-line" class="text-rose-50/95 text-sm sm:text-lg italic font-light max-w-2xl mx-auto pt-1 text-glow-gold transition-opacity duration-700"></p>
+            </div>
+        </div>
+
+        <!-- CẢNH 4 (36s - 48s): Trái Tim 3D rực sáng giữa cơn mưa cánh hoa đào/mai & chữ bay -->
+        <div id="scene-4" class="cinema-scene justify-between py-12 sm:py-16 px-4">
+            <div class="space-y-2 mt-2 sm:mt-4">
+                <p class="text-rose-200/90 uppercase tracking-[0.38em] text-xs sm:text-sm font-semibold">
+                    ✦ Tết Đong Đầy Yêu Thương ✦
+                </p>
+                <h2 class="font-luxury text-3xl sm:text-5xl font-bold text-champagne text-glow-gold">
+                    Gửi Ngàn Lời Chúc Bình An
+                </h2>
+            </div>
+
+            <div class="max-w-2xl mx-auto mb-4 sm:mb-6">
+                <p class="text-rose-50/95 text-base sm:text-xl leading-relaxed font-light text-glow-gold">
+                    Mong năm 2027 sẽ mang đến cho <span class="font-script text-3xl sm:text-4xl text-amber-200 mx-1 display-name"></span> thật nhiều niềm vui, sức khỏe dồi dào, tình yêu trọn vẹn và nụ cười luôn rạng rỡ trên môi!
+                </p>
+            </div>
+        </div>
+
+        <!-- CẢNH 5 (48s - 60s+): Đại tiệc Pháo Hoa 3D + Tương tác chạm bắn pháo hoa -->
+        <div id="scene-5" class="cinema-scene justify-end pb-8 sm:pb-12 px-4">
+            <div class="crystal-card p-6 sm:p-8 max-w-lg w-full text-center space-y-4 pointer-events-auto">
+                <div class="space-y-1.5">
+                    <p class="text-amber-300/90 uppercase tracking-[0.32em] text-[10px] sm:text-xs font-semibold">
+                        ✦ Happy New Year 2027 ✦
+                    </p>
+                    <h2 class="font-script text-4xl sm:text-5xl text-champagne text-glow-script display-name"></h2>
+                    <p id="final-wish-summary" class="text-rose-100/90 text-sm sm:text-base leading-relaxed pt-1"></p>
+                </div>
+
+                <p class="text-xs text-amber-200/80 animate-pulse">
+                    Chạm bất kỳ đâu trên bầu trời để tự tay bắn pháo hoa 2027 ✨
+                </p>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <button id="btn-replay-cinema" type="button" class="btn-magic px-5 py-2.5 rounded-xl text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                        Xem lại từ đầu
+                    </button>
+                    <button id="btn-other-name" type="button" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-300/35 text-xs sm:text-sm font-medium transition cursor-pointer">
+                        Gửi cho người khác
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /* =========================================================================
+           1. CẤU HÌNH THỜI GIAN MỞ KHÓA & ĐƯỜNG DẪN NHẠC MP3 TÙY CHỌN
+           ========================================================================= */
+        // Đặt file nhạc bạn vừa gửi cùng thư mục với index.html và đổi tên thành "tet-dong-day-remix.mp3"
+        // (hoặc dán link trực tiếp file MP3 trên host vào đây) để web tự động phát đúng bài này:
+        const CUSTOM_MUSIC_URL = "tet-dong-day-remix.mp3";
+        const ORIGINAL_FILE_NAME = "Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ] (1).mp3";
+
+        // Khóa đến đúng 00:00:00 ngày 01/01/2027
+        const TARGET_UNLOCK_TIME = new Date(2027, 0, 1, 0, 0, 0).getTime();
+
+        // Trạng thái toàn cục của ứng dụng
+        let soundEnabled = true;
+        let currentStage = "lock";
+        let userName = "Bạn";
+        let videoElapsed = 0;
+        let isVideoPlaying = false;
+        let activeSceneKey = null;
+        let lastFrameTime = 0;
+        let countdownTimer = null;
+        let toastTimer = null;
+        let poeticIndex = -1;
+        let acrosticTimers = [];
+
+        // Tham chiếu các phần tử giao diện chính
+        const stageLock = document.getElementById("stage-lock");
+        const stageInput = document.getElementById("stage-input");
+        const stageVideo = document.getElementById("stage-video");
+        const toastEl = document.getElementById("toast-msg");
+
+        const cdDays = document.getElementById("cd-days");
+        const cdHours = document.getElementById("cd-hours");
+        const cdMinutes = document.getElementById("cd-minutes");
+        const cdSeconds = document.getElementById("cd-seconds");
+
+        const nameForm = document.getElementById("name-form");
+        const nameInput = document.getElementById("user-name-input");
+        const inputError = document.getElementById("input-error");
+
+        const acrosticGrid = document.getElementById("acrostic-grid");
+        const poeticWishLine = document.getElementById("poetic-wish-line");
+        const finalWishSummary = document.getElementById("final-wish-summary");
+
+        const sceneEls = {
+            "1": document.getElementById("scene-1"),
+            "2": document.getElementById("scene-2"),
+            "3": document.getElementById("scene-3"),
+            "4": document.getElementById("scene-4"),
+            "5": document.getElementById("scene-5")
+        };
+
+        // Kiểm tra URL tuyệt đối http/https
+        function isAbsoluteHttpUrl(url) {
+            return typeof url === "string" && /^https?:\/\//i.test(url.trim());
+        }
+
+        // Phát hiện môi trường xem trước nội bộ (about:srcdoc, data:, blob:) không chứa file MP3 cục bộ
+        function isInlinePreviewEnv() {
+            try {
+                const href = String(window.location.href || "");
+                const protocol = String(window.location.protocol || "");
+                if (!/^https?:$|^file:$/i.test(protocol)) return true;
+                if (/^(about:|data:|blob:|javascript:)/i.test(href)) return true;
+                return false;
+            } catch (e) {
+                return true;
+            }
+        }
+
+        // Lấy URL gốc thư mục hiện tại (đảm bảo có dấu "/" cuối cho GitHub Pages thư mục con)
+        function getPageBaseHref() {
+            try {
+                let href = window.location.href.split("#")[0].split("?")[0];
+                if (!href.endsWith("/") && !/\.html?$/i.test(href)) {
+                    href += "/";
+                }
+                return href;
+            } catch (e) {
+                return "";
+            }
+        }
+
+        // Mã hóa an toàn từng đoạn đường dẫn chứa dấu cách / tiếng Việt / ngoặc vuông
+        function encodePathSegments(pathStr) {
+            return String(pathStr || "")
+                .replace(/^\/+/, "")
+                .split("/")
+                .map((seg) => encodeURIComponent(seg))
+                .join("/");
+        }
+
+        // Dựng danh sách các tên file MP3 có khả năng tồn tại cùng thư mục
+        function buildMusicCandidates() {
+            if (isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                return [CUSTOM_MUSIC_URL.trim()];
+            }
+
+            // Không dò đường dẫn tương đối khi chạy trong Preview nội bộ (tránh lỗi hàng loạt)
+            if (isInlinePreviewEnv()) {
+                return [];
+            }
+
+            const rawList = [
+                CUSTOM_MUSIC_URL,
+                "./" + CUSTOM_MUSIC_URL,
+                "tet-dong-day-remix.mp3.mp3",
+                "tet-dong-day-remix.MP3",
+                "Tet-dong-day-remix.mp3",
+                "tet_dong_day_remix.mp3",
+                ORIGINAL_FILE_NAME,
+                "Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ].mp3",
+                "music.mp3",
+                "nhac.mp3",
+                "tet.mp3"
+            ];
+
+            // Bổ sung cả biến thể chuẩn Unicode NFC và NFD cho tên file tiếng Việt
+            try {
+                rawList.push(ORIGINAL_FILE_NAME.normalize("NFC"));
+                rawList.push(ORIGINAL_FILE_NAME.normalize("NFD"));
+            } catch (e) {}
+
+            const baseHref = getPageBaseHref();
+            const urlSet = new Set();
+            rawList.forEach((item) => {
+                if (!item) return;
+                if (isAbsoluteHttpUrl(item)) {
+                    urlSet.add(item.trim());
+                    return;
+                }
+                const clean = item.replace(/^(\.\/)+/, "");
+                const encodedPath = encodePathSegments(clean);
+                if (baseHref) {
+                    try {
+                        urlSet.add(new URL(encodedPath, baseHref).href);
+                        return;
+                    } catch (e) {}
+                }
+                urlSet.add(encodedPath);
+            });
+            return Array.from(urlSet);
+        }
+
+        const MUSIC_CANDIDATES = buildMusicCandidates();
+
+        // Hiển thị thông báo nổi gọn gàng (thay cho alert)
+        function showToast(message, durationMs = 2600) {
+            if (!toastEl) return;
+            toastEl.textContent = message;
+            toastEl.classList.add("show");
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove("show");
+            }, durationMs);
+        }
+
+        // Chuyển đổi mượt mà giữa 3 giai đoạn (lock -> input -> video)
+        function switchStage(nextStage) {
+            currentStage = nextStage;
+            stageLock.classList.toggle("stage-hidden", nextStage !== "lock");
+            stageInput.classList.toggle("stage-hidden", nextStage !== "input");
+            stageVideo.classList.toggle("stage-hidden", nextStage !== "video");
+
+            if (nextStage === "input") {
+                isVideoPlaying = false;
+                activeSceneKey = null;
+                Object.values(sceneEls).forEach((el) => {
+                    if (el) el.classList.remove("active", "exit");
+                });
+                setMorphTarget("scatter");
+                setTimeout(() => {
+                    if (nameInput) nameInput.focus();
+                }, 400);
+            }
+        }
+
+        /* =========================================================================
+           2. ĐẾM NGƯỢC MỞ KHÓA LÚC 00:00:00 NGÀY 01/01/2027
+           ========================================================================= */
+        function padTwo(num) {
+            return String(Math.max(0, Math.floor(num))).padStart(2, "0");
+        }
+
+        function triggerMidnightUnlock() {
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            if (currentStage === "lock") {
+                showToast("Chúc Mừng Năm Mới 2027! Cánh cổng đã mở khóa ✨", 3200);
+                // Bắn vài quả pháo hoa chào mừng giao thừa
+                for (let i = 0; i < 4; i++) {
+                    setTimeout(() => {
+                        spawn3DFirework(
+                            (Math.random() - 0.5) * 26,
+                            2 + Math.random() * 10,
+                            -14 - Math.random() * 10,
+                            i % 2 === 0 ? "chrysanthemum" : "willow"
+                        );
+                    }, i * 260);
+                }
+                switchStage("input");
+            }
+        }
+
+        function updateCountdown() {
+            const remaining = TARGET_UNLOCK_TIME - Date.now();
+            if (remaining <= 0) {
+                if (cdDays) cdDays.textContent = "00";
+                if (cdHours) cdHours.textContent = "00";
+                if (cdMinutes) cdMinutes.textContent = "00";
+                if (cdSeconds) cdSeconds.textContent = "00";
+                triggerMidnightUnlock();
+                return;
+            }
+
+            const totalSeconds = Math.floor(remaining / 1000);
+            const days = Math.floor(totalSeconds / 86400);
+            const hours = Math.floor((totalSeconds % 86400) / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+
+            if (cdDays) cdDays.textContent = padTwo(days);
+            if (cdHours) cdHours.textContent = padTwo(hours);
+            if (cdMinutes) cdMinutes.textContent = padTwo(minutes);
+            if (cdSeconds) cdSeconds.textContent = padTwo(seconds);
+        }
+
+        function checkInitialUnlock() {
+            let forcePreview = false;
+            try {
+                const params = new URLSearchParams(window.location.search);
+                forcePreview = params.get("preview") === "1" || params.get("test") === "1";
+            } catch (e) {}
+
+            if (forcePreview || Date.now() >= TARGET_UNLOCK_TIME) {
+                switchStage("input");
+                return;
+            }
+
+            switchStage("lock");
+            updateCountdown();
+            if (countdownTimer) clearInterval(countdownTimer);
+            countdownTimer = setInterval(updateCountdown, 1000);
+        }
+
+        /* =========================================================================
+           3. TỰ ĐỘNG TÌM & PHÁT FILE MP3 NGAY KHI VỪA VÀO TRANG + TIẾNG PHÁO HOA
+           ========================================================================= */
+        let audioCtx = null;
+        const customAudioEl = document.getElementById("bg-music");
+        let musicQueue = [...MUSIC_CANDIDATES];
+        let musicCandidateIdx = 0;
+        let customMusicReady = false;
+        let githubDiscoveryTried = false;
+        let wantCustomPlay = true; // Mặc định tự phát ngay khi vừa vào trang
+        let loadedMusicUrl = "";
+
+        // Khởi tạo Web Audio Context an toàn (dùng cho tiếng pháo hoa 3D)
+        function ensureAudio() {
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContextClass) return;
+                if (!audioCtx) {
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === "suspended") {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        // Hiệu ứng âm thanh tiếng pháo hoa nổ trầm ấm bằng Web Audio API
+        function playFireworkBoom() {
+            if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+            try {
+                const now = audioCtx.currentTime;
+                const len = Math.floor(audioCtx.sampleRate * 0.28);
+                const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+                const data = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.07));
+                }
+                const src = audioCtx.createBufferSource();
+                src.buffer = buf;
+
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = "lowpass";
+                filter.frequency.setValueAtTime(480, now);
+                filter.frequency.exponentialRampToValueAtTime(75, now + 0.25);
+
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
+
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+                src.start(now);
+            } catch (e) {}
+        }
+
+        function attemptPlayCustomAudio(resetTime = false) {
+            if (!customAudioEl || !soundEnabled || !wantCustomPlay) {
+                return;
+            }
+            if (!customAudioEl.src && !customAudioEl.currentSrc) {
+                return;
+            }
+            if (resetTime && customAudioEl.readyState >= 1 && customAudioEl.currentTime > 0) {
+                try {
+                    customAudioEl.currentTime = 0;
+                } catch (e) {}
+            }
+            customAudioEl.muted = false;
+            customAudioEl.volume = 1.0;
+            const p = customAudioEl.play();
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {
+                    // Nếu trình duyệt tạm chặn phát trước thao tác đầu tiên, sự kiện mở khóa sẽ tự bật nhạc
+                });
+            }
+        }
+
+        // Tự động dò bất kỳ file MP3/âm thanh nào trong kho GitHub Pages (kể cả khác tên hoặc nằm trong thư mục con)
+        async function discoverGithubAudioCandidates() {
+            if (githubDiscoveryTried) return [];
+            githubDiscoveryTried = true;
+
+            try {
+                const host = String(window.location.hostname || "").toLowerCase();
+                if (!host.endsWith(".github.io")) return [];
+
+                const owner = host.replace(/\.github\.io$/, "");
+                const segments = window.location.pathname.split("/").filter(Boolean);
+                const repo = segments.length > 0 && !/\.html?$/i.test(segments[0])
+                    ? segments[0]
+                    : `${owner}.github.io`;
+
+                const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/HEAD?recursive=1`;
+                const res = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
+                if (!res.ok) return [];
+
+                const data = await res.json();
+                if (!data || !Array.isArray(data.tree)) return [];
+
+                const audioFiles = data.tree
+                    .filter((item) => item && item.type === "blob" && /\.(mp3|m4a|wav|ogg|aac)$/i.test(item.path))
+                    .sort((a, b) => {
+                        const scoreA = /tet|remix|xuan/i.test(a.path) ? 0 : 1;
+                        const scoreB = /tet|remix|xuan/i.test(b.path) ? 0 : 1;
+                        return scoreA - scoreB;
+                    });
+
+                const baseHref = getPageBaseHref();
+                const discovered = [];
+                audioFiles.forEach((file) => {
+                    const encoded = encodePathSegments(file.path);
+                    if (baseHref) {
+                        try {
+                            discovered.push(new URL(encoded, baseHref).href);
+                        } catch (e) {}
+                    }
+                    discovered.push(`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/HEAD/${encoded}`);
+                });
+
+                return discovered.filter((url) => !musicQueue.includes(url));
+            } catch (e) {
+                return [];
+            }
+        }
+
+        // Thử lần lượt từng đường dẫn MP3 khả dĩ
+        async function tryNextMusicCandidate() {
+            if (!customAudioEl || customMusicReady) return;
+
+            if (musicCandidateIdx >= musicQueue.length) {
+                const extraUrls = await discoverGithubAudioCandidates();
+                if (extraUrls.length > 0) {
+                    musicQueue.push(...extraUrls);
+                } else {
+                    return;
+                }
+            }
+
+            if (musicCandidateIdx >= musicQueue.length) return;
+
+            try {
+                customAudioEl.src = musicQueue[musicCandidateIdx];
+                customAudioEl.load();
+            } catch (e) {
+                musicCandidateIdx++;
+                tryNextMusicCandidate();
+            }
+        }
+
+        // Tự động mở khóa âm thanh ở lần chạm/click/nhấn phím đầu tiên
+        function bindAutoplayUnlock() {
+            const unlockHandler = () => {
+                ensureAudio();
+                wantCustomPlay = true;
+                if (customAudioEl && customAudioEl.paused && (customMusicReady || customAudioEl.src)) {
+                    attemptPlayCustomAudio(false);
+                }
+                if (customAudioEl && !customAudioEl.paused) {
+                    window.removeEventListener("pointerdown", unlockHandler, true);
+                    window.removeEventListener("touchstart", unlockHandler, true);
+                    window.removeEventListener("click", unlockHandler, true);
+                    window.removeEventListener("keydown", unlockHandler, true);
+                }
+            };
+
+            window.addEventListener("pointerdown", unlockHandler, true);
+            window.addEventListener("touchstart", unlockHandler, true);
+            window.addEventListener("click", unlockHandler, true);
+            window.addEventListener("keydown", unlockHandler, true);
+        }
+
+        function initCustomMusicPreload() {
+            if (!customAudioEl) return;
+            bindAutoplayUnlock();
+
+            const onReady = () => {
+                if (customMusicReady) return;
+                customMusicReady = true;
+                loadedMusicUrl = customAudioEl.currentSrc || customAudioEl.src;
+                if (wantCustomPlay && customAudioEl.paused) {
+                    attemptPlayCustomAudio(false);
+                }
+            };
+
+            customAudioEl.addEventListener("loadeddata", onReady);
+            customAudioEl.addEventListener("canplay", onReady);
+            customAudioEl.addEventListener("canplaythrough", onReady);
+
+            customAudioEl.addEventListener("error", () => {
+                if (customMusicReady) return;
+                musicCandidateIdx++;
+                tryNextMusicCandidate();
+            });
+
+            tryNextMusicCandidate();
+        }
+
+        function startMusic(restartFromBeginning = false) {
+            ensureAudio();
+            wantCustomPlay = true;
+
+            if (!customAudioEl) return;
+
+            if (customMusicReady || customAudioEl.src) {
+                if (restartFromBeginning || customAudioEl.paused) {
+                    attemptPlayCustomAudio(restartFromBeginning);
+                }
+            } else {
+                tryNextMusicCandidate();
+            }
+        }
+
+        function stopMusic() {
+            wantCustomPlay = false;
+            if (customAudioEl && !customAudioEl.paused) {
+                customAudioEl.pause();
+            }
+        }
+
+        /* =========================================================================
+           4. CÁ NHÂN HÓA LỜI CHÚC THEO TÊN NGƯỜI NHẬN (GIẢI MÃ TỪNG CHỮ CÁI)
+           ========================================================================= */
+        const LETTER_WISHES = {
+            A: ["An khang thịnh vượng, bình an ngập tràn", "Ấm áp yêu thương bên người thân thương", "Ánh sáng rạng rỡ soi lối tương lai"],
+            B: ["Bình an vô sự suốt cả năm dài", "Bứt phá ngoạn mục mọi mục tiêu lớn", "Bội thu tài lộc, may mắn gõ cửa"],
+            C: ["Cát tường như ý, gặp nhiều quý nhân", "Cười tươi mỗi ngày, lòng luôn thanh thản", "Công danh rạng rỡ, sự nghiệp vươn xa"],
+            D: ["Dồi dào sức khỏe, năng lượng tích cực", "Dịu dàng hạnh phúc trọn vẹn bốn mùa", "Dẫn đầu thành công trong mọi dự định"],
+            E: ["Êm ấm sum vầy bên gia đình nhỏ", "Êm đềm trôi qua những ngày thật đẹp", "Êm ái bình yên trên từng chặng đường"],
+            G: ["Gia đạo bình an, tiếng cười đầy nhà", "Gặt hái thành công vượt ngoài mong đợi", "Gặp toàn điều lành và duyên may mới"],
+            H: ["Hạnh phúc viên mãn, yêu thương đong đầy", "Hanh thông mọi nẻo, thuận buồm xuôi gió", "Hào quang rực rỡ tỏa sáng quanh năm"],
+            I: ["Ít lo nhiều vui, tâm luôn an nhiên", "In đậm kỷ niệm đẹp suốt năm 2027", "Ý chí vững vàng, ước mơ thành sự thật"],
+            J: ["Rạng rỡ niềm vui trong từng khoảnh khắc", "Tràn đầy hứng khởi đón hành trình mới", "May mắn nhân đôi ở khắp mọi nơi"],
+            K: ["Khang thịnh phát đạt, tiền vào như nước", "Khỏe mạnh dẻo dai, tinh thần phơi phới", "Khởi đầu thuận lợi, vạn sự thành công"],
+            L: ["Lộc biếc đầy cành, phú quý song hành", "Luôn gặp may mắn ở mỗi bước đi", "Lòng tràn hạnh phúc và sự bình yên"],
+            M: ["May mắn ngập tràn suốt 365 ngày", "Mọi điều mong ước sớm thành hiện thực", "Mạnh khỏe bình an, nụ cười luôn nở"],
+            N: ["Niềm vui nhân đôi, nỗi buồn bay biến", "Như ý cát tường trong từng việc nhỏ", "Năng lượng tích cực lan tỏa mỗi ngày"],
+            O: ["Ôn hòa ấm áp, gắn kết yêu thương", "Ổn định vững vàng trên đỉnh thành công", "Ong chăm gặt mật, thành quả ngọt ngào"],
+            P: ["Phát tài phát lộc, tiền bạc rủng rỉnh", "Phúc đức đầy nhà, bình an trường cửu", "Phấn khởi hân hoan đón xuân rực rỡ"],
+            Q: ["Quý nhân phù trợ suốt chặng đường dài", "Quây quần sum họp ngập tràn tiếng cười", "Quà lành bất ngờ nối tiếp mỗi ngày"],
+            R: ["Rạng rỡ nụ cười, tỏa sáng nét riêng", "Rủng rỉnh tài lộc, sung túc đủ đầy", "Rực rỡ thanh xuân, trọn vẹn ước mơ"],
+            S: ["Sung túc an khang, công việc thuận lợi", "Sức khỏe dồi dào, trẻ trung rạng ngời", "Sáng suốt tự tin gặt hái vinh quang"],
+            T: ["Tài lộc dồi dào, tình duyên viên mãn", "Thành công rực rỡ vượt mức mong đợi", "Tết đong đầy vui vẻ và bình an"],
+            U: ["Ưu phiền tan biến, chỉ còn nụ cười", "Ước gì được nấy, vạn điều hanh thông", "Uy tín vững vàng, vươn tầm cao mới"],
+            V: ["Vạn sự như ý, tỷ sự như mơ", "Vững vàng tiến bước đón ngày tươi sáng", "Vui khỏe bình an cùng người mình yêu"],
+            W: ["Vững bước vươn xa trên đường thành công", "Đong đầy niềm vui giữa trời xuân mới", "Ấm áp an lành bên gia đình thương"],
+            X: ["Xuân sang phú quý, lộc đầy trước ngõ", "Xanh tươi sức sống, rạng rỡ niềm tin", "Xum vầy ấm áp, gắn kết tình thân"],
+            Y: ["Yêu thương đong đầy, tình cảm bền lâu", "Yên bình trọn vẹn trong từng hơi thở", "Ý nguyện thành toàn, đời thêm rạng rỡ"],
+            Z: ["Rộn ràng tiếng cười đón xuân 2027", "Bùng nổ năng lượng tích cực cả năm", "Hạnh phúc trọn đầy chẳng lo âu gì"]
+        };
+
+        const FALLBACK_WISHES = [
+            "Bình an, mạnh khỏe và tràn ngập tiếng cười",
+            "Vạn sự hanh thông, may mắn theo từng bước chân",
+            "Tài lộc đầy nhà, hạnh phúc đong đầy bốn mùa",
+            "Luôn rạng rỡ, tự tin và gặp nhiều điều kỳ diệu",
+            "Tình yêu thương ấm áp và những ngày thật vui",
+            "Thành công rực rỡ trong mọi kế hoạch 2027"
+        ];
+
+        // Chuẩn hóa chữ cái có dấu tiếng Việt về chữ cái gốc A-Z để tra từ điển
+        function normalizeLetter(ch) {
+            return String(ch || "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/đ/g, "d")
+                .replace(/Đ/g, "D")
+                .toUpperCase();
+        }
+
+        // Xây dựng danh sách giải mã chữ cái không trùng lặp ý nghĩa
+        function buildAcrosticData(rawName) {
+            const cleaned = String(rawName || "").trim();
+            const parts = cleaned.split(/\s+/).filter(Boolean);
+            // Ưu tiên tên chính (từ cuối cùng trong họ tên tiếng Việt) nếu tên quá dài
+            const sourceWord = parts.length > 1 && cleaned.replace(/\s+/g, "").length > 6
+                ? parts[parts.length - 1]
+                : cleaned.replace(/\s+/g, "");
+
+            const chars = Array.from(sourceWord).filter((c) => /[A-Za-zÀ-ỹà-ỹđĐ]/.test(c)).slice(0, 6);
+            if (chars.length === 0) {
+                chars.push("X", "U", "A", "N");
+            }
+
+            const used = new Set();
+            return chars.map((displayChar, idx) => {
+                const key = normalizeLetter(displayChar);
+                const pool = LETTER_WISHES[key] || FALLBACK_WISHES;
+                let picked = pool.find((w) => !used.has(w));
+                if (!picked) {
+                    picked = FALLBACK_WISHES.find((w) => !used.has(w)) || pool[idx % pool.length];
+                }
+                used.add(picked);
+                return { letter: displayChar.toUpperCase(), wish: picked };
+            });
+        }
+
+        function clearAcrosticTimers() {
+            acrosticTimers.forEach((t) => clearTimeout(t));
+            acrosticTimers = [];
+        }
+
+        // Hiển thị thẻ giải mã chữ cái bằng textContent an toàn (chống lỗi HTML injection)
+        function renderAcrosticCards(rawName) {
+            if (!acrosticGrid) return;
+            clearAcrosticTimers();
+            acrosticGrid.innerHTML = "";
+
+            const items = buildAcrosticData(rawName);
+            items.forEach((item) => {
+                const card = document.createElement("div");
+                card.className = "acrostic-card";
+
+                const badge = document.createElement("div");
+                badge.className = "w-10 h-10 shrink-0 rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-600 flex items-center justify-center font-luxury font-bold text-lg text-slate-950 shadow-lg";
+                badge.textContent = item.letter;
+
+                const text = document.createElement("p");
+                text.className = "text-rose-50/95 text-xs sm:text-sm leading-snug";
+                text.textContent = item.wish;
+
+                card.appendChild(badge);
+                card.appendChild(text);
+                acrosticGrid.appendChild(card);
+            });
+        }
+
+        function revealAcrosticCards() {
+            if (!acrosticGrid) return;
+            clearAcrosticTimers();
+            const cards = Array.from(acrosticGrid.querySelectorAll(".acrostic-card"));
+            cards.forEach((card, i) => {
+                card.classList.remove("revealed");
+                const t = setTimeout(() => {
+                    card.classList.add("revealed");
+                }, 260 + i * 380);
+                acrosticTimers.push(t);
+            });
+        }
+
+        function getPoeticWishes(name) {
+            return [
+                `“Chúc ${name} một năm 2027 rực rỡ như pháo hoa đêm giao thừa, đi đến đâu cũng gặp may mắn và nụ cười.”`,
+                `“Mong mọi muộn phiền năm cũ nhẹ nhàng khép lại, nhường chỗ cho bình an và thành công tìm đến bên ${name}.”`,
+                `“Tết đong đầy niềm vui, xuân tràn đầy sức sống — chúc ${name} luôn tỏa sáng theo cách riêng tuyệt vời nhất!”`
+            ];
+        }
+
+        function updatePoeticLine(elapsedSec) {
+            if (!poeticWishLine) return;
+            const lines = getPoeticWishes(userName);
+            const sceneProgress = Math.max(0, elapsedSec - 22);
+            const nextIdx = Math.min(lines.length - 1, Math.floor(sceneProgress / 4.6));
+            if (nextIdx === poeticIndex) return;
+
+            poeticIndex = nextIdx;
+            poeticWishLine.style.opacity = "0";
+            setTimeout(() => {
+                poeticWishLine.textContent = lines[nextIdx];
+                poeticWishLine.style.opacity = "1";
+            }, 250);
+        }
+
+        // Cập nhật tên người nhận xuyên suốt mọi phân cảnh
+        function updatePersonalizedTexts(rawName) {
+            document.querySelectorAll(".display-name").forEach((el) => {
+                el.textContent = rawName;
+            });
+            renderAcrosticCards(rawName);
+            poeticIndex = -1;
+            if (poeticWishLine) {
+                poeticWishLine.textContent = getPoeticWishes(rawName)[0];
+                poeticWishLine.style.opacity = "1";
+            }
+            if (finalWishSummary) {
+                finalWishSummary.textContent = `Chúc ${rawName} năm 2027 An Khang Thịnh Vượng, Sức Khỏe Dồi Dào, Vạn Sự Như Ý và mỗi ngày đều ngập tràn yêu thương, hạnh phúc!`;
+            }
+        }
+
+        /* =========================================================================
+           5. XỬ LÝ FORM NHẬP TÊN & ĐIỀU KHIỂN VIDEO 3D
+           ========================================================================= */
+        function startCinema(restartMusic = false) {
+            videoElapsed = 0;
+            isVideoPlaying = true;
+            activeSceneKey = null;
+            poeticIndex = -1;
+            lastFrameTime = performance.now();
+            startMusic(restartMusic);
+            updatePersonalizedTexts(userName);
+            rebuildFloatingWishes(userName);
+            setMorphTarget("scatter");
+            setCinemaScene("1");
+        }
+
+        function bindUIEvents() {
+            if (nameForm) {
+                nameForm.addEventListener("submit", (e) => {
+                    e.preventDefault();
+                    const value = (nameInput ? nameInput.value : "").trim().replace(/\s+/g, " ");
+                    if (!value) {
+                        if (inputError) inputError.classList.remove("hidden");
+                        if (nameInput) nameInput.focus();
+                        return;
+                    }
+                    if (inputError) inputError.classList.add("hidden");
+                    userName = value;
+                    switchStage("video");
+                    startCinema(false);
+                });
+            }
+
+            if (nameInput) {
+                nameInput.addEventListener("input", () => {
+                    if (inputError && nameInput.value.trim().length > 0) {
+                        inputError.classList.add("hidden");
+                    }
+                });
+            }
+
+            const btnReplay = document.getElementById("btn-replay-cinema");
+            if (btnReplay) {
+                btnReplay.addEventListener("click", () => {
+                    startCinema(true);
+                });
+            }
+
+            const btnOther = document.getElementById("btn-other-name");
+            if (btnOther) {
+                btnOther.addEventListener("click", () => {
+                    clearAcrosticTimers();
+                    if (nameInput) nameInput.value = "";
+                    switchStage("input");
+                });
+            }
+
+            const btnPreview = document.getElementById("btn-preview-unlock");
+            if (btnPreview) {
+                btnPreview.addEventListener("click", () => {
+                    if (countdownTimer) {
+                        clearInterval(countdownTimer);
+                        countdownTimer = null;
+                    }
+                    startMusic(false);
+                    switchStage("input");
+                });
+            }
+        }
+
+        /* =========================================================================
+           6. ĐẠO DIỄN 5 CẢNH VIDEO ĐIỆN ẢNH 60 GIÂY (KHÔNG CÓ THANH TIẾN ĐỘ)
+           ========================================================================= */
+        function setCinemaScene(key) {
+            if (activeSceneKey === key) return;
+            const prevKey = activeSceneKey;
+            activeSceneKey = key;
+
+            Object.keys(sceneEls).forEach((k) => {
+                const el = sceneEls[k];
+                if (!el) return;
+                if (k === key) {
+                    el.classList.remove("exit");
+                    el.classList.add("active");
+                } else if (k === prevKey) {
+                    el.classList.remove("active");
+                    el.classList.add("exit");
+                } else {
+                    el.classList.remove("active", "exit");
+                }
+            });
+
+            if (key === "1") {
+                setMorphTarget("scatter");
+                targetMorphOffsetY = 0;
+            } else if (key === "2") {
+                setMorphTarget("2027");
+                targetMorphOffsetY = 0;
+                // Pháo hoa mở màn rực rỡ khi hạt hội tụ thành 2027
+                for (let i = 0; i < 3; i++) {
+                    setTimeout(() => {
+                        spawn3DFirework(
+                            (Math.random() - 0.5) * 28,
+                            4 + Math.random() * 10,
+                            -18 - Math.random() * 10,
+                            i % 2 === 0 ? "chrysanthemum" : "willow"
+                        );
+                    }, i * 320);
+                }
+            } else if (key === "3") {
+                setMorphTarget("scatter");
+                targetMorphOffsetY = 0;
+                revealAcrosticCards();
+            } else if (key === "4") {
+                setMorphTarget("heart");
+                targetMorphOffsetY = 0;
+                spawn3DFirework(-10, 6, -18, "chrysanthemum");
+                spawn3DFirework(10, 6, -18, "willow");
+            } else if (key === "5") {
+                setMorphTarget("2027");
+                targetMorphOffsetY = 5.5;
+                for (let i = 0; i < 4; i++) {
+                    setTimeout(() => {
+                        spawn3DFirework(
+                            (Math.random() - 0.5) * 32,
+                            5 + Math.random() * 11,
+                            -16 - Math.random() * 14,
+                            Math.random() > 0.45 ? "chrysanthemum" : "willow"
+                        );
+                    }, i * 280);
+                }
+            }
+        }
+
+        /* =========================================================================
+           7. KHÔNG GIAN 3D WEBGL (THREE.JS): NGÂN HÀ, 2027, TRÁI TIM, ĐÈN LỒNG & 34 LỜI CHÚC
+           ========================================================================= */
+        const MORPH_COUNT = 2200;
+        let scene = null;
+        let camera = null;
+        let renderer = null;
+        let starField = null;
+        let astroGroup = null;
+        let lanterns = [];
+        let petalField = null;
+        let floatingWishGroup = null;
+        let floatingWishes = [];
+        let morphPoints = null;
+        let morphPositions = null;
+        let morphTargets = null;
+        let morphColors = null;
+        let morphTargetColors = null;
+        let currentMorphMode = "scatter";
+        let targetMorphOffsetY = 0;
+        let fireworkBursts = [];
+        let autoFireworkTimer = 0.8;
+        let mouseX = 0;
+        let mouseY = 0;
+        let glowTexture = null;
+
+        // Tạo texture hạt phát sáng tròn mềm bằng Canvas 2D (không cần ảnh ngoài)
+        function createGlowTexture() {
+            const size = 64;
+            const c = document.createElement("canvas");
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext("2d");
+            const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+            grad.addColorStop(0.28, "rgba(255, 245, 200, 0.85)");
+            grad.addColorStop(0.6, "rgba(255, 190, 120, 0.28)");
+            grad.addColorStop(1, "rgba(255, 150, 80, 0)");
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, size, size);
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // Tạo texture cánh hoa mềm mại (dùng chung cho cánh hoa đào & hoa mai)
+        function createPetalTexture() {
+            const size = 48;
+            const c = document.createElement("canvas");
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext("2d");
+            ctx.translate(size / 2, size / 2);
+            ctx.rotate(Math.PI / 5);
+            const grad = ctx.createRadialGradient(0, -4, 2, 0, 0, 18);
+            grad.addColorStop(0, "rgba(255,255,255,1)");
+            grad.addColorStop(0.75, "rgba(255,255,255,0.85)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 9, 15, 0, 0, Math.PI * 2);
+            ctx.fill();
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // Dựng 1 chiếc đèn lồng trời 3D phát sáng bằng hình khối đơn giản
+        function buildSkyLantern() {
+            const group = new THREE.Group();
+            const isGold = Math.random() > 0.42;
+            const bodyColor = isGold ? 0xf59e0b : 0xe11d48;
+            const coreColor = isGold ? 0xfff7c2 : 0xffccd5;
+
+            const bodyGeo = new THREE.CylinderGeometry(0.46, 0.28, 0.85, 10, 1, true);
+            const bodyMat = new THREE.MeshBasicMaterial({
+                color: bodyColor,
+                transparent: true,
+                opacity: 0.78,
+                side: THREE.DoubleSide
+            });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            group.add(body);
+
+            const coreGeo = new THREE.SphereGeometry(0.22, 8, 8);
+            const coreMat = new THREE.MeshBasicMaterial({
+                color: coreColor,
+                transparent: true,
+                opacity: 0.95
+            });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            core.position.y = -0.18;
+            group.add(core);
+
+            const haloMat = new THREE.SpriteMaterial({
+                map: glowTexture,
+                color: isGold ? 0xfbbf24 : 0xfb7185,
+                transparent: true,
+                opacity: 0.65,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            const halo = new THREE.Sprite(haloMat);
+            halo.scale.set(2.2, 2.2, 1);
+            halo.position.y = -0.05;
+            group.add(halo);
+
+            return group;
+        }
+
+        // Tạo 1 Sprite dòng chữ 3D bay bổng
+        function createWishSprite(text, colorHex) {
+            const c = document.createElement("canvas");
+            const width = 512;
+            const height = 96;
+            c.width = width;
+            c.height = height;
+            const ctx = c.getContext("2d");
+
+            ctx.clearRect(0, 0, width, height);
+            ctx.font = "600 32px 'Be Vietnam Pro', system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            // Nếu chuỗi hơi dài thì tự thu nhỏ cỡ chữ cho không bị cắt viền
+            const metrics = ctx.measureText(text);
+            if (metrics.width > width - 48) {
+                const scaled = Math.max(20, Math.floor((32 * (width - 48)) / metrics.width));
+                ctx.font = `600 ${scaled}px 'Be Vietnam Pro', system-ui, sans-serif`;
+            }
+
+            ctx.shadowColor = colorHex;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = colorHex;
+            ctx.fillText(text, width / 2, height / 2);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.needsUpdate = true;
+
+            const mat = new THREE.SpriteMaterial({
+                map: tex,
+                transparent: true,
+                opacity: 0.72,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+            const sprite = new THREE.Sprite(mat);
+            sprite.scale.set(11.5, 2.15, 1);
+            return sprite;
+        }
+
+        // Dọn dẹp và tạo mới 34 dòng chữ lời chúc 3D bay xung quanh theo tên người nhận
+        function rebuildFloatingWishes(rawName) {
+            if (!floatingWishGroup) return;
+
+            while (floatingWishGroup.children.length > 0) {
+                const child = floatingWishGroup.children[0];
+                floatingWishGroup.remove(child);
+                if (child.material) {
+                    if (child.material.map) child.material.map.dispose();
+                    child.material.dispose();
+                }
+            }
+            floatingWishes = [];
+
+            const shortName = String(rawName || "Bạn").trim().slice(0, 18);
+            const wishTexts = [
+                "Chúc Mừng Năm Mới 2027",
+                "Tết Đong Đầy Yêu Thương",
+                "An Khang Thịnh Vượng",
+                "Vạn Sự Như Ý",
+                "Tỷ Sự Như Mơ",
+                "Phát Tài Phát Lộc",
+                "Sức Khỏe Dồi Dào",
+                "Bình An May Mắn",
+                "Hạnh Phúc Trọn Vẹn",
+                "Cung Chúc Tân Xuân",
+                "Xuân An Khang 2027",
+                "Lộc Biếc Đầy Nhà",
+                "Tiền Vào Như Nước",
+                "Công Danh Rạng Rỡ",
+                "Sự Nghiệp Thăng Hoa",
+                "Gia Đình Sum Vầy",
+                "Cười Tươi Mỗi Ngày",
+                "Năm Mới Rực Rỡ",
+                "Tài Lộc Đầy Kho",
+                "Mọi Điều Tốt Đẹp",
+                "2027 Thật Tuyệt Vời",
+                "Vui Vẻ Cả Năm",
+                `${shortName} Mãi Tỏa Sáng`,
+                `${shortName} Thật Hạnh Phúc`,
+                `Thương Chúc ${shortName}`,
+                `${shortName} Vạn Sự Lành`,
+                `${shortName} Luôn Rạng Rỡ`,
+                `${shortName} Đầy May Mắn`,
+                `${shortName} Thành Công 2027`,
+                `${shortName} Khỏe Mạnh Nhé`,
+                `Xuân Vui Cùng ${shortName}`,
+                `Bình An Cho ${shortName}`,
+                `Tình Yêu Cho ${shortName}`,
+                `Đong Đầy Cho ${shortName}`
+            ];
+
+            const palette = ["#fde68a", "#fecdd3", "#fff7ed", "#f9a8d4", "#fcd34d"];
+
+            wishTexts.forEach((txt, i) => {
+                const color = palette[i % palette.length];
+                const sp = createWishSprite(txt, color);
+                const angle = (i / wishTexts.length) * Math.PI * 2 + Math.random() * 0.25;
+                const radius = 15 + Math.random() * 14;
+                const y = (Math.random() - 0.5) * 38;
+
+                sp.position.set(
+                    Math.cos(angle) * radius,
+                    y,
+                    Math.sin(angle) * radius - 18
+                );
+                sp.userData = {
+                    orbitAngle: angle,
+                    orbitRadius: radius,
+                    orbitSpeed: (0.045 + Math.random() * 0.045) * (i % 2 === 0 ? 1 : -1),
+                    speedY: 0.014 + Math.random() * 0.02,
+                    bobPhase: Math.random() * Math.PI * 2
+                };
+
+                floatingWishGroup.add(sp);
+                floatingWishes.push(sp);
+            });
+        }
+
+        // Lấy mẫu tọa độ 3D từ hình chữ "2027" vẽ trên canvas ẩn
+        function sample2027Targets() {
+            const c = document.createElement("canvas");
+            const cw = 640;
+            const ch = 220;
+            c.width = cw;
+            c.height = ch;
+            const ctx = c.getContext("2d");
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "800 175px 'Playfair Display', Georgia, serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("2027", cw / 2, ch / 2 + 6);
+
+            const pixels = ctx.getImageData(0, 0, cw, ch).data;
+            const validPoints = [];
+            for (let y = 0; y < ch; y += 3) {
+                for (let x = 0; x < cw; x += 3) {
+                    const idx = (y * cw + x) * 4;
+                    if (pixels[idx] > 140) {
+                        validPoints.push([
+                            (x / cw - 0.5) * 24,
+                            -(y / ch - 0.5) * 8.6
+                        ]);
+                    }
+                }
+            }
+
+            if (validPoints.length === 0) return;
+
+            for (let i = 0; i < MORPH_COUNT; i++) {
+                const pt = validPoints[Math.floor(Math.random() * validPoints.length)];
+                morphTargets[i * 3] = pt[0] + (Math.random() - 0.5) * 0.16;
+                morphTargets[i * 3 + 1] = pt[1] + (Math.random() - 0.5) * 0.16;
+                morphTargets[i * 3 + 2] = (Math.random() - 0.5) * 1.9;
+
+                const t = i / MORPH_COUNT;
+                if (t < 0.55) {
+                    // Vàng ánh kim sang trọng
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.85 + Math.random() * 0.12;
+                    morphTargetColors[i * 3 + 2] = 0.25 + Math.random() * 0.25;
+                } else if (t < 0.85) {
+                    // Vàng trắng lấp lánh
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.96;
+                    morphTargetColors[i * 3 + 2] = 0.72;
+                } else {
+                    // Điểm nhấn đỏ hồng rực rỡ
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.42;
+                    morphTargetColors[i * 3 + 2] = 0.52;
+                }
+            }
+        }
+
+        // Lấy mẫu tọa độ 3D hình Trái Tim phát sáng
+        function sampleHeartTargets() {
+            for (let i = 0; i < MORPH_COUNT; i++) {
+                const t = Math.random() * Math.PI * 2;
+                const fill = 0.65 + Math.pow(Math.random(), 0.4) * 0.35;
+                const x = 16 * Math.pow(Math.sin(t), 3) * fill * 0.42;
+                const y = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * fill * 0.42 + 0.6;
+                const z = (Math.random() - 0.5) * 3.8 * (1 - Math.abs(fill - 0.82) * 1.2);
+
+                morphTargets[i * 3] = x;
+                morphTargets[i * 3 + 1] = y;
+                morphTargets[i * 3 + 2] = z;
+
+                const tone = Math.random();
+                if (tone < 0.58) {
+                    // Hồng đào rực sáng
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.26 + Math.random() * 0.28;
+                    morphTargetColors[i * 3 + 2] = 0.48 + Math.random() * 0.22;
+                } else if (tone < 0.85) {
+                    // Đỏ nhung ấm áp
+                    morphTargetColors[i * 3] = 0.98;
+                    morphTargetColors[i * 3 + 1] = 0.14;
+                    morphTargetColors[i * 3 + 2] = 0.3;
+                } else {
+                    // Ánh vàng champagne viền tim
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.88;
+                    morphTargetColors[i * 3 + 2] = 0.55;
+                }
+            }
+        }
+
+        // Phân tán hạt 3D thành dải sao ngân hà
+        function sampleScatterTargets() {
+            for (let i = 0; i < MORPH_COUNT; i++) {
+                const r = 14 + Math.random() * 34;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+
+                morphTargets[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                morphTargets[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta) * 0.72;
+                morphTargets[i * 3 + 2] = r * Math.cos(phi) - 10;
+
+                const palettePick = Math.random();
+                if (palettePick < 0.5) {
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.86;
+                    morphTargetColors[i * 3 + 2] = 0.45;
+                } else if (palettePick < 0.8) {
+                    morphTargetColors[i * 3] = 1.0;
+                    morphTargetColors[i * 3 + 1] = 0.62;
+                    morphTargetColors[i * 3 + 2] = 0.72;
+                } else {
+                    morphTargetColors[i * 3] = 0.86;
+                    morphTargetColors[i * 3 + 1] = 0.78;
+                    morphTargetColors[i * 3 + 2] = 1.0;
+                }
+            }
+        }
+
+        function setMorphTarget(mode) {
+            currentMorphMode = mode;
+            if (!morphTargets || !morphTargetColors) return;
+            if (mode === "2027") {
+                sample2027Targets();
+            } else if (mode === "heart") {
+                sampleHeartTargets();
+            } else {
+                sampleScatterTargets();
+            }
+        }
+
+        // Bắn 1 quả pháo hoa 3D tại vị trí (x, y, z)
+        function spawn3DFirework(x, y, z, style = "chrysanthemum") {
+            if (!scene || !glowTexture) return;
+            playFireworkBoom();
+
+            const count = style === "willow" ? 130 : 110;
+            const positions = new Float32Array(count * 3);
+            const colors = new Float32Array(count * 3);
+            const velocities = [];
+
+            const colorChoices = [
+                new THREE.Color(0xfde047), // Vàng kim
+                new THREE.Color(0xfb7185), // Hồng đào
+                new THREE.Color(0xf97316), // Cam rực
+                new THREE.Color(0x67e8f9), // Xanh ngọc
+                new THREE.Color(0xe879f9), // Tím cực quang
+                new THREE.Color(0xfffbeb)  // Trắng sáng
+            ];
+            const mainColor = colorChoices[Math.floor(Math.random() * colorChoices.length)];
+            const subColor = colorChoices[Math.floor(Math.random() * colorChoices.length)];
+
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = x;
+                positions[i * 3 + 1] = y;
+                positions[i * 3 + 2] = z;
+
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(2 * Math.random() - 1);
+                const speed = style === "willow"
+                    ? 0.14 + Math.random() * 0.24
+                    : 0.2 + Math.random() * 0.28;
+
+                velocities.push({
+                    vx: Math.sin(phi) * Math.cos(theta) * speed,
+                    vy: Math.sin(phi) * Math.sin(theta) * speed,
+                    vz: Math.cos(phi) * speed
+                });
+
+                const col = i % 3 === 0 ? subColor : mainColor;
+                colors[i * 3] = col.r;
+                colors[i * 3 + 1] = col.g;
+                colors[i * 3 + 2] = col.b;
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+            geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: style === "willow" ? 0.58 : 0.68,
+                map: glowTexture,
+                vertexColors: true,
+                transparent: true,
+                opacity: 1,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            const points = new THREE.Points(geo, mat);
+            scene.add(points);
+
+            fireworkBursts.push({
+                points,
+                velocities,
+                life: 1.0,
+                drag: style === "willow" ? 0.968 : 0.956,
+                gravity: style === "willow" ? 0.0085 : 0.0052
+            });
+        }
+
+        // Điều chỉnh góc nhìn camera linh hoạt theo màn hình điện thoại / máy tính
+        function updateCameraFraming() {
+            if (!camera) return;
+            const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+            camera.aspect = aspect;
+            camera.position.z = aspect < 0.72 ? 42 : aspect < 1.05 ? 34 : 26;
+            camera.updateProjectionMatrix();
+        }
+
+        // Khởi tạo toàn bộ không gian 3D Three.js
+        function initThreeScene() {
+            const canvas = document.getElementById("bg-canvas");
+            if (!canvas || typeof THREE === "undefined") {
+                return;
+            }
+
+            try {
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(56, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 220);
+                updateCameraFraming();
+                camera.lookAt(0, 0, -10);
+
+                renderer = new THREE.WebGLRenderer({
+                    canvas,
+                    alpha: true,
+                    antialias: true,
+                    powerPreference: "high-performance"
+                });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+                glowTexture = createGlowTexture();
+
+                // 1. Bầu trời sao ngân hà chiều sâu
+                const starCount = 1400;
+                const starPos = new Float32Array(starCount * 3);
+                const starCol = new Float32Array(starCount * 3);
+                for (let i = 0; i < starCount; i++) {
+                    starPos[i * 3] = (Math.random() - 0.5) * 90;
+                    starPos[i * 3 + 1] = (Math.random() - 0.5) * 68;
+                    starPos[i * 3 + 2] = Math.random() * 140 - 120;
+
+                    const tint = Math.random();
+                    if (tint < 0.6) {
+                        starCol[i * 3] = 1.0;
+                        starCol[i * 3 + 1] = 0.94;
+                        starCol[i * 3 + 2] = 0.78;
+                    } else if (tint < 0.85) {
+                        starCol[i * 3] = 1.0;
+                        starCol[i * 3 + 1] = 0.72;
+                        starCol[i * 3 + 2] = 0.82;
+                    } else {
+                        starCol[i * 3] = 0.78;
+                        starCol[i * 3 + 1] = 0.84;
+                        starCol[i * 3 + 2] = 1.0;
+                    }
+                }
+                const starGeo = new THREE.BufferGeometry();
+                starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+                starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+                const starMat = new THREE.PointsMaterial({
+                    size: 0.52,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.85,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                starField = new THREE.Points(starGeo, starMat);
+                scene.add(starField);
+
+                // 2. Vòng tròn thiên văn 3D bằng vàng ánh kim ở màn hình khóa / nhập tên
+                astroGroup = new THREE.Group();
+                astroGroup.position.set(0, 0, -14);
+                const ringSpecs = [
+                    { radius: 9.2, tube: 0.045, color: 0xfbbf24, opacity: 0.25, rx: 1.15, ry: 0.25 },
+                    { radius: 11.4, tube: 0.035, color: 0xfb7185, opacity: 0.2, rx: 0.45, ry: 1.1 },
+                    { radius: 13.6, tube: 0.03, color: 0xfde68a, opacity: 0.16, rx: -0.7, ry: 0.55 }
+                ];
+                ringSpecs.forEach((spec) => {
+                    const rGeo = new THREE.TorusGeometry(spec.radius, spec.tube, 8, 90);
+                    const rMat = new THREE.MeshBasicMaterial({
+                        color: spec.color,
+                        transparent: true,
+                        opacity: spec.opacity
+                    });
+                    const mesh = new THREE.Mesh(rGeo, rMat);
+                    mesh.rotation.set(spec.rx, spec.ry, 0);
+                    astroGroup.add(mesh);
+                });
+                scene.add(astroGroup);
+
+                // 3. Hệ thống đèn lồng trời 3D bay lên
+                lanterns = [];
+                for (let i = 0; i < 20; i++) {
+                    const l = buildSkyLantern();
+                    const scale = 0.55 + Math.random() * 0.65;
+                    l.scale.set(scale, scale, scale);
+                    l.position.set(
+                        (Math.random() - 0.5) * 56,
+                        (Math.random() - 0.5) * 44,
+                        -8 - Math.random() * 34
+                    );
+                    l.userData = {
+                        speedY: 0.025 + Math.random() * 0.042,
+                        swayPhase: Math.random() * Math.PI * 2,
+                        swayAmp: 0.008 + Math.random() * 0.015
+                    };
+                    scene.add(l);
+                    lanterns.push(l);
+                }
+
+                // 4. Cơn mưa cánh hoa đào / hoa mai bay theo gió
+                const petalCount = 160;
+                const petalPos = new Float32Array(petalCount * 3);
+                const petalCol = new Float32Array(petalCount * 3);
+                for (let i = 0; i < petalCount; i++) {
+                    petalPos[i * 3] = (Math.random() - 0.5) * 56;
+                    petalPos[i * 3 + 1] = (Math.random() - 0.5) * 40;
+                    petalPos[i * 3 + 2] = -2 - Math.random() * 26;
+
+                    const isApricot = Math.random() > 0.52;
+                    if (isApricot) {
+                        petalCol[i * 3] = 1.0;
+                        petalCol[i * 3 + 1] = 0.84;
+                        petalCol[i * 3 + 2] = 0.25;
+                    } else {
+                        petalCol[i * 3] = 1.0;
+                        petalCol[i * 3 + 1] = 0.56;
+                        petalCol[i * 3 + 2] = 0.72;
+                    }
+                }
+                const petalGeo = new THREE.BufferGeometry();
+                petalGeo.setAttribute("position", new THREE.BufferAttribute(petalPos, 3));
+                petalGeo.setAttribute("color", new THREE.BufferAttribute(petalCol, 3));
+                const petalMat = new THREE.PointsMaterial({
+                    size: 0.65,
+                    map: createPetalTexture(),
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.78,
+                    depthWrite: false
+                });
+                petalField = new THREE.Points(petalGeo, petalMat);
+                scene.add(petalField);
+
+                // 5. Hệ thống hạt 3D Morphing ("2027" <-> "Trái Tim" <-> "Ngân hà")
+                morphPositions = new Float32Array(MORPH_COUNT * 3);
+                morphTargets = new Float32Array(MORPH_COUNT * 3);
+                morphColors = new Float32Array(MORPH_COUNT * 3);
+                morphTargetColors = new Float32Array(MORPH_COUNT * 3);
+
+                sampleScatterTargets();
+                for (let i = 0; i < MORPH_COUNT * 3; i++) {
+                    morphPositions[i] = morphTargets[i];
+                    morphColors[i] = morphTargetColors[i];
+                }
+
+                const morphGeo = new THREE.BufferGeometry();
+                morphGeo.setAttribute("position", new THREE.BufferAttribute(morphPositions, 3));
+                morphGeo.setAttribute("color", new THREE.BufferAttribute(morphColors, 3));
+                const morphMat = new THREE.PointsMaterial({
+                    size: 0.58,
+                    map: glowTexture,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.96,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                morphPoints = new THREE.Points(morphGeo, morphMat);
+                morphPoints.position.set(0, 0, -6);
+                scene.add(morphPoints);
+
+                // 6. Nhóm 34 dòng chữ lời chúc 3D bay bổng
+                floatingWishGroup = new THREE.Group();
+                floatingWishGroup.visible = false;
+                scene.add(floatingWishGroup);
+
+                bindThreeEvents();
+            } catch (e) {
+                // Giữ giao diện hoạt động ổn định nếu thiết bị tắt WebGL
+                scene = null;
+                camera = null;
+                renderer = null;
+            }
+        }
+
+        function bindThreeEvents() {
+            window.addEventListener("mousemove", (e) => {
+                mouseX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+                mouseY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+            });
+
+            window.addEventListener("touchmove", (e) => {
+                if (e.touches && e.touches.length > 0) {
+                    mouseX = (e.touches[0].clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+                    mouseY = (e.touches[0].clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+                }
+            }, { passive: true });
+
+            window.addEventListener("pointerdown", (e) => {
+                if (currentStage !== "video") return;
+                if (e.target && e.target.closest("button, input, label")) return;
+                ensureAudio();
+                if (customAudioEl && customAudioEl.paused && wantCustomPlay) {
+                    attemptPlayCustomAudio(false);
+                }
+                const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 34;
+                const ny = -(e.clientY / Math.max(1, window.innerHeight) - 0.5) * 20;
+                spawn3DFirework(nx, ny, -14 - Math.random() * 10, Math.random() > 0.5 ? "chrysanthemum" : "willow");
+            });
+
+            window.addEventListener("resize", () => {
+                if (!camera || !renderer) return;
+                updateCameraFraming();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            });
+        }
+
+        /* =========================================================================
+           8. VÒNG LẶP RENDER 60FPS
+           ========================================================================= */
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000 || 0.016);
+            lastFrameTime = now;
+
+            // Cập nhật kịch bản 5 cảnh trong 60 giây của Giai đoạn 3
+            if (currentStage === "video" && isVideoPlaying) {
+                videoElapsed += dt;
+                if (videoElapsed < 10) {
+                    setCinemaScene("1");
+                } else if (videoElapsed < 22) {
+                    setCinemaScene("2");
+                } else if (videoElapsed < 36) {
+                    setCinemaScene("3");
+                    updatePoeticLine(videoElapsed);
+                } else if (videoElapsed < 48) {
+                    setCinemaScene("4");
+                } else {
+                    setCinemaScene("5");
+                }
+            }
+
+            if (!renderer || !scene || !camera) return;
+
+            // Camera parallax mượt mà
+            camera.position.x += (mouseX * 2.4 - camera.position.x) * 0.04;
+            camera.position.y += (-mouseY * 1.6 - camera.position.y) * 0.04;
+            camera.lookAt(0, 0, -10);
+
+            // Tốc độ bay xuyên ngân hà (tăng tốc ở Cảnh 1)
+            const warpSpeed = (currentStage === "video" && videoElapsed < 10) ? 0.65 : 0.14;
+            if (starField) {
+                const sAttr = starField.geometry.attributes.position;
+                for (let i = 0; i < sAttr.count; i++) {
+                    let z = sAttr.getZ(i) + warpSpeed;
+                    if (z > 22) z = -120;
+                    sAttr.setZ(i, z);
+                }
+                sAttr.needsUpdate = true;
+            }
+
+            // Vòng tròn thiên văn xoay chậm
+            if (astroGroup) {
+                astroGroup.visible = currentStage !== "video";
+                astroGroup.rotation.z += 0.0025;
+                astroGroup.rotation.y += 0.0035;
+            }
+
+            // Đèn lồng trời bay lên
+            lanterns.forEach((l) => {
+                const d = l.userData;
+                l.position.y += d.speedY;
+                l.position.x += Math.sin(now * 0.001 + d.swayPhase) * d.swayAmp;
+                l.rotation.y += 0.005;
+                if (l.position.y > 24) {
+                    l.position.y = -24;
+                    l.position.x = (Math.random() - 0.5) * 56;
+                }
+            });
+
+            // Cánh hoa đào/mai bay theo gió
+            if (petalField) {
+                const pAttr = petalField.geometry.attributes.position;
+                for (let i = 0; i < pAttr.count; i++) {
+                    let x = pAttr.getX(i) + 0.025 + Math.sin(now * 0.001 + i) * 0.01;
+                    let y = pAttr.getY(i) - 0.022;
+                    if (x > 28) x = -28;
+                    if (y < -20) y = 20;
+                    pAttr.setXY(i, x, y);
+                }
+                pAttr.needsUpdate = true;
+            }
+
+            // Cập nhật 34 dòng chữ lời chúc 3D bay bổng xung quanh (hiển thị trong Giai đoạn 3)
+            if (floatingWishGroup) {
+                floatingWishGroup.visible = currentStage === "video";
+                if (floatingWishGroup.visible) {
+                    floatingWishes.forEach((sp) => {
+                        const d = sp.userData;
+                        d.orbitAngle += d.orbitSpeed * dt;
+                        sp.position.x = Math.cos(d.orbitAngle) * d.orbitRadius;
+                        sp.position.z = Math.sin(d.orbitAngle) * d.orbitRadius - 18;
+                        sp.position.y += d.speedY + Math.sin(now * 0.0012 + d.bobPhase) * 0.008;
+                        if (sp.position.y > 24) sp.position.y = -24;
+                    });
+                }
+            }
+
+            // Cập nhật Morphing hạt 3D mượt mà ("2027" <-> "Trái Tim" <-> "Bầu trời sao")
+            if (morphPoints) {
+                const mPosAttr = morphPoints.geometry.attributes.position;
+                const mColAttr = morphPoints.geometry.attributes.color;
+                const lerpFactor = currentMorphMode === "scatter" ? 0.04 : 0.075;
+                for (let i = 0; i < MORPH_COUNT * 3; i++) {
+                    morphPositions[i] += (morphTargets[i] - morphPositions[i]) * lerpFactor;
+                    morphColors[i] += (morphTargetColors[i] - morphColors[i]) * 0.06;
+                }
+                mPosAttr.needsUpdate = true;
+                mColAttr.needsUpdate = true;
+
+                morphPoints.position.y += (targetMorphOffsetY - morphPoints.position.y) * 0.05;
+
+                if (currentMorphMode === "2027" || currentMorphMode === "heart") {
+                    morphPoints.rotation.y = Math.sin(now * 0.00085) * 0.28;
+                } else {
+                    morphPoints.rotation.y += 0.0012;
+                }
+            }
+
+            // Cập nhật pháo hoa 3D
+            for (let i = fireworkBursts.length - 1; i >= 0; i--) {
+                const fw = fireworkBursts[i];
+                const posArr = fw.points.geometry.attributes.position.array;
+                for (let j = 0; j < fw.velocities.length; j++) {
+                    const v = fw.velocities[j];
+                    v.vx *= fw.drag;
+                    v.vy = v.vy * fw.drag - fw.gravity;
+                    v.vz *= fw.drag;
+                    posArr[j * 3] += v.vx;
+                    posArr[j * 3 + 1] += v.vy;
+                    posArr[j * 3 + 2] += v.vz;
+                }
+                fw.points.geometry.attributes.position.needsUpdate = true;
+                fw.life -= dt * 0.62;
+                fw.points.material.opacity = Math.max(0, fw.life);
+
+                if (fw.life <= 0) {
+                    scene.remove(fw.points);
+                    fw.points.geometry.dispose();
+                    fw.points.material.dispose();
+                    fireworkBursts.splice(i, 1);
+                }
+            }
+
+            // Tự động bắn pháo hoa trong Cảnh 2 & Cảnh 5 (Đại tiệc Finale)
+            if (currentStage === "video" && isVideoPlaying && (activeSceneKey === "2" || activeSceneKey === "5")) {
+                autoFireworkTimer -= dt;
+                const cd = activeSceneKey === "5" ? 0.65 : 1.15;
+                if (autoFireworkTimer <= 0) {
+                    spawn3DFirework(
+                        (Math.random() - 0.5) * 36,
+                        3 + Math.random() * 14,
+                        -16 - Math.random() * 18,
+                        Math.random() > 0.45 ? "chrysanthemum" : "willow"
+                    );
+                    autoFireworkTimer = cd;
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Khởi chạy toàn bộ ứng dụng sau khi trang tải xong
+        window.onload = function () {
+            initThreeScene();
+            bindUIEvents();
+            initCustomMusicPreload();
+            checkInitialUnlock();
+            lastFrameTime = performance.now();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
