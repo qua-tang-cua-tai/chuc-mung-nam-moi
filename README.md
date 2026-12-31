@@ -182,28 +182,6 @@
             }
         }
 
-        /* Nút icon tròn góc trên phải */
-        .top-icon-btn {
-            width: 2.65rem;
-            height: 2.65rem;
-            border-radius: 9999px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #fde68a;
-            background: rgba(15, 7, 28, 0.55);
-            border: 1px solid rgba(253, 224, 71, 0.32);
-            backdrop-filter: blur(12px);
-            transition: all 0.25s ease;
-            cursor: pointer;
-        }
-
-        .top-icon-btn:hover {
-            background: rgba(245, 158, 11, 0.22);
-            border-color: rgba(253, 224, 71, 0.75);
-            transform: scale(1.08);
-        }
-
         /* Các phân cảnh điện ảnh 3D */
         .cinema-scene {
             position: fixed;
@@ -326,11 +304,6 @@
                 Giữ nguyên trang này để đón khoảnh khắc bùng nổ ánh sáng lúc 00:00:00
             </p>
         </div>
-
-        <!-- Nút nhỏ tinh tế góc dưới phải cho chủ web test trước 00:00 -->
-        <button id="btn-preview-now" class="fixed bottom-4 right-4 z-30 text-xs text-amber-200/70 hover:text-amber-200 bg-black/45 hover:bg-black/70 border border-amber-300/25 hover:border-amber-300/60 px-4 py-2 rounded-full backdrop-blur-md transition cursor-pointer">
-            Xem thử trước 00:00 ✨
-        </button>
     </section>
 
     <!-- =====================================================================
@@ -345,9 +318,6 @@
                 <h1 class="font-luxury text-3xl sm:text-4xl font-bold text-champagne text-glow-gold leading-tight pt-1">
                     Quà Năm Mới Dành Cho Bạn
                 </h1>
-                <p class="text-rose-100/80 text-sm sm:text-base">
-                    Hãy nhập tên của bạn để mở khóa thước phim 3D cùng những lời chúc đặc biệt nhất.
-                </p>
             </div>
 
             <form id="name-form" class="space-y-4" novalidate>
@@ -382,35 +352,6 @@
          GIAI ĐOẠN 3: TRÌNH CHIẾU VIDEO 3D ĐIỆN ẢNH 60 GIÂY (KHÔNG CÓ THANH TIẾN ĐỘ)
          ===================================================================== -->
     <section id="stage-video" class="stage-layer stage-hidden pointer-events-none">
-
-        <!-- Input ẩn để người dùng có thể tự chọn file MP3 Tết Đong Đầy Remix từ máy -->
-        <input type="file" id="music-file-input" accept="audio/*" class="hidden">
-
-        <!-- 3 nút icon tròn nhỏ tinh tế ở góc trên bên phải -->
-        <div class="fixed top-4 right-4 z-40 flex items-center gap-2.5 pointer-events-auto">
-            <button id="btn-toggle-sound" class="top-icon-btn" title="Bật / Tắt âm thanh" aria-label="Âm thanh">
-                <!-- Icon loa bật -->
-                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
-                </svg>
-                <!-- Icon loa tắt -->
-                <svg id="icon-sound-off" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" />
-                </svg>
-            </button>
-
-            <button id="btn-upload-music" class="top-icon-btn" title="Tải file MP3 Tết Đong Đầy Remix từ máy" aria-label="Tải nhạc MP3">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 9l10.5-3m0 6.553v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 11-.99-3.467l2.31-.66a2.25 2.25 0 001.632-2.163zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 01-1.632 2.163l-1.32.377a1.803 1.803 0 01-.99-3.467l2.31-.66A2.25 2.25 0 009 15.553z" />
-                </svg>
-            </button>
-
-            <button id="btn-back-input" class="top-icon-btn" title="Nhập tên khác" aria-label="Nhập tên khác">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
-                </svg>
-            </button>
-        </div>
 
         <!-- CẢNH 1 (0s - 10s): Khởi hành bay xuyên ngân hà cùng những dòng chữ 3D bay bổng -->
         <div id="scene-1" class="cinema-scene">
@@ -604,10 +545,6 @@
                 setInterval(updateLockCountdown, 1000);
             }
         }
-
-        document.getElementById("btn-preview-now").addEventListener("click", () => {
-            switchStage("input");
-        });
 
         /* =========================================================================
            3. WEB AUDIO API: NHẠC NỀN "TẾT ĐONG ĐẦY REMIX" 128 BPM + HỖ TRỢ FILE MP3
@@ -994,39 +931,6 @@
             if (nameInput.value.trim()) {
                 inputError.classList.add("hidden");
             }
-        });
-
-        document.getElementById("btn-toggle-sound").addEventListener("click", () => {
-            soundEnabled = !soundEnabled;
-            document.getElementById("icon-sound-on").classList.toggle("hidden", !soundEnabled);
-            document.getElementById("icon-sound-off").classList.toggle("hidden", soundEnabled);
-            if (soundEnabled) {
-                ensureAudio();
-                if (usingCustomAudio && customAudioEl && currentStage === "video") {
-                    customAudioEl.play().catch(() => {});
-                }
-            } else {
-                if (customAudioEl) customAudioEl.pause();
-            }
-        });
-
-        // Cho phép người dùng chọn file MP3 Tết Đong Đầy Remix từ máy
-        const musicFileInput = document.getElementById("music-file-input");
-        document.getElementById("btn-upload-music").addEventListener("click", () => {
-            musicFileInput.click();
-        });
-
-        musicFileInput.addEventListener("change", (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-            const blobUrl = URL.createObjectURL(file);
-            loadCustomMusic(blobUrl, true);
-            showToast(`Đang phát: ${file.name} 🎵`);
-        });
-
-        document.getElementById("btn-back-input").addEventListener("click", () => {
-            isVideoPlaying = false;
-            switchStage("input");
         });
 
         document.getElementById("btn-other-name").addEventListener("click", () => {
