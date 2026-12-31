@@ -304,6 +304,11 @@
                 Giữ nguyên trang này để đón khoảnh khắc bùng nổ ánh sáng lúc 00:00:00
             </p>
         </div>
+
+        <!-- Nút xem trước tạm thời để kiểm tra trước 00:00 -->
+        <button id="btn-preview-unlock" class="fixed bottom-4 right-4 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-amber-300/30 text-amber-200/80 text-xs backdrop-blur-md transition cursor-pointer">
+            Xem thử trước 00:00 ✨
+        </button>
     </section>
 
     <!-- =====================================================================
@@ -941,6 +946,10 @@
 
         document.getElementById("btn-replay-cinema").addEventListener("click", () => {
             startCinema();
+        });
+
+        document.getElementById("btn-preview-unlock").addEventListener("click", () => {
+            switchStage("input");
         });
 
         /* =========================================================================
