@@ -254,6 +254,21 @@
 
     <!-- Trình phát nhạc MP3 nền (tự động tải sẵn & tự phát khi vừa vào) -->
     <audio id="bg-music" preload="auto" autoplay loop playsinline></audio>
+    <input id="manual-mp3-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.opus,.flac,.webm,.mp4" class="hidden">
+
+    <!-- Thanh trạng thái âm thanh nhỏ gọn (chỉ tự hiện khi bị chặn tự phát hoặc chưa thấy file MP3) -->
+    <div id="audio-status-pill" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-4 py-2 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs shadow-2xl backdrop-blur-md flex items-center gap-2.5">
+        <span id="audio-status-text" class="truncate">Chạm để bật nhạc</span>
+        <button id="btn-audio-action" type="button" class="hidden shrink-0 px-3 py-1 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold cursor-pointer transition">
+            Bật nhạc
+        </button>
+        <button id="btn-audio-pick" type="button" class="hidden shrink-0 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 border border-amber-200/40 text-amber-100 font-medium cursor-pointer transition">
+            Chọn MP3
+        </button>
+        <button id="btn-audio-close" type="button" aria-label="Đóng" class="shrink-0 w-6 h-6 rounded-full hover:bg-white/15 text-amber-200/80 hover:text-white flex items-center justify-center cursor-pointer transition">
+            ×
+        </button>
+    </div>
 
     <!-- Thông báo nổi (thay cho alert) -->
     <div id="toast-msg" class="px-5 py-2.5 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs sm:text-sm shadow-2xl backdrop-blur-md pointer-events-none">
@@ -712,12 +727,42 @@
            ========================================================================= */
         let audioCtx = null;
         const customAudioEl = document.getElementById("bg-music");
-        let musicQueue = [...MUSIC_CANDIDATES];
+        const manualMp3Input = document.getElementById("manual-mp3-input");
+        const audioStatusPill = document.getElementById("audio-status-pill");
+        const audioStatusText = document.getElementById("audio-status-text");
+        const btnAudioAction = document.getElementById("btn-audio-action");
+        const btnAudioPick = document.getElementById("btn-audio-pick");
+        const btnAudioClose = document.getElementById("btn-audio-close");
+
+        let musicQueue = [];
         let musicCandidateIdx = 0;
         let customMusicReady = false;
+        let manualFileSelected = false;
+        let discoveryInProgress = false;
         let githubDiscoveryTried = false;
+        let githubFoundAudioCount = 0;
+        let githubApiOk = false;
+        let lastMediaErrorCode = 0;
         let wantCustomPlay = true; // Mặc định tự phát ngay khi vừa vào trang
         let loadedMusicUrl = "";
+        let manualBlobUrl = "";
+        let loadToken = 0;
+        let audioStatusDismissed = false;
+        let unlockListenersBound = false;
+
+        function showAudioStatusPill(message, { showPlay = false, showPick = false, force = false } = {}) {
+            if (!audioStatusPill || !audioStatusText) return;
+            if (audioStatusDismissed && !force) return;
+            audioStatusText.textContent = message;
+            if (btnAudioAction) btnAudioAction.classList.toggle("hidden", !showPlay);
+            if (btnAudioPick) btnAudioPick.classList.toggle("hidden", !showPick);
+            audioStatusPill.classList.remove("hidden");
+        }
+
+        function hideAudioStatusPill() {
+            if (!audioStatusPill) return;
+            audioStatusPill.classList.add("hidden");
+        }
 
         // Khởi tạo Web Audio Context an toàn (dùng cho tiếng pháo hoa 3D)
         function ensureAudio() {
@@ -763,29 +808,77 @@
             } catch (e) {}
         }
 
-        function attemptPlayCustomAudio(resetTime = false) {
-            if (!customAudioEl || !soundEnabled || !wantCustomPlay) {
-                return;
-            }
-            if (!customAudioEl.src && !customAudioEl.currentSrc) {
-                return;
-            }
-            if (resetTime && customAudioEl.readyState >= 1 && customAudioEl.currentTime > 0) {
-                try {
-                    customAudioEl.currentTime = 0;
-                } catch (e) {}
-            }
-            customAudioEl.muted = false;
-            customAudioEl.volume = 1.0;
-            const p = customAudioEl.play();
-            if (p && typeof p.catch === "function") {
-                p.catch(() => {
-                    // Nếu trình duyệt tạm chặn phát trước thao tác đầu tiên, sự kiện mở khóa sẽ tự bật nhạc
-                });
+        // Kiểm tra URL có cùng origin với trang hiện tại để dùng fetch HEAD an toàn không dính CORS
+        function isSameOriginUrl(url) {
+            try {
+                return new URL(url, window.location.href).origin === window.location.origin;
+            } catch (e) {
+                return false;
             }
         }
 
-        // Tự động dò bất kỳ file MP3/âm thanh nào trong kho GitHub Pages (kể cả khác tên hoặc nằm trong thư mục con)
+        // Dò nhanh 1 đường dẫn cùng origin bằng HEAD (có timeout 4 giây, loại trừ trang 404 HTML)
+        async function checkSameOriginAudioHead(url) {
+            if (!isSameOriginUrl(url)) return "skip";
+            const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), 4000) : null;
+            try {
+                const res = await fetch(url, {
+                    method: "HEAD",
+                    cache: "no-store",
+                    signal: controller ? controller.signal : undefined
+                });
+                const ct = String(res.headers.get("content-type") || "").toLowerCase();
+                if (res.ok && !ct.includes("text/html")) return "ok";
+                if (res.status === 404 || res.status === 410 || ct.includes("text/html")) return "missing";
+                return "unknown";
+            } catch (e) {
+                return "unknown";
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
+        }
+
+        // Chuyển đổi kết quả file từ GitHub API thành danh sách URL ưu tiên (ưu tiên .mp3 và tên Tết/Remix)
+        function rankAndBuildGithubAudioUrls(entries, owner, repo) {
+            const audioRegex = /\.(mp3|m4a|wav|ogg|aac|opus|flac|webm|mp4)$/i;
+            const primaryAudioRegex = /\.(mp3|m4a|wav|ogg|aac|opus|flac)$/i;
+
+            const files = entries
+                .filter((item) => item && (item.type === "blob" || item.type === "file") && audioRegex.test(item.path || ""))
+                .sort((a, b) => {
+                    const pA = String(a.path || "");
+                    const pB = String(b.path || "");
+                    const extScoreA = primaryAudioRegex.test(pA) ? 0 : 10;
+                    const extScoreB = primaryAudioRegex.test(pB) ? 0 : 10;
+                    const mp3ScoreA = /\.mp3$/i.test(pA) ? 0 : 2;
+                    const mp3ScoreB = /\.mp3$/i.test(pB) ? 0 : 2;
+                    const nameScoreA = /tet|remix|dong|xuan|nhac/i.test(pA) ? 0 : 1;
+                    const nameScoreB = /tet|remix|dong|xuan|nhac/i.test(pB) ? 0 : 1;
+                    return (extScoreA + mp3ScoreA + nameScoreA) - (extScoreB + mp3ScoreB + nameScoreB);
+                });
+
+            githubFoundAudioCount = files.length;
+
+            const baseHref = getPageBaseHref();
+            const urls = [];
+            files.forEach((file) => {
+                const encoded = encodePathSegments(file.path);
+                if (baseHref) {
+                    try {
+                        urls.push(new URL(encoded, baseHref).href);
+                    } catch (e) {}
+                }
+                if (file.download_url) {
+                    urls.push(file.download_url);
+                }
+                urls.push(`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/HEAD/${encoded}`);
+            });
+
+            return Array.from(new Set(urls));
+        }
+
+        // Tự động dò bất kỳ file nhạc nào trong kho GitHub Pages (thử cả git/trees lẫn contents)
         async function discoverGithubAudioCandidates() {
             if (githubDiscoveryTried) return [];
             githubDiscoveryTried = true;
@@ -800,93 +893,286 @@
                     ? segments[0]
                     : `${owner}.github.io`;
 
-                const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/HEAD?recursive=1`;
-                const res = await fetch(apiUrl, { headers: { Accept: "application/vnd.github+json" } });
-                if (!res.ok) return [];
+                const headers = { Accept: "application/vnd.github+json" };
 
-                const data = await res.json();
-                if (!data || !Array.isArray(data.tree)) return [];
-
-                const audioFiles = data.tree
-                    .filter((item) => item && item.type === "blob" && /\.(mp3|m4a|wav|ogg|aac)$/i.test(item.path))
-                    .sort((a, b) => {
-                        const scoreA = /tet|remix|xuan/i.test(a.path) ? 0 : 1;
-                        const scoreB = /tet|remix|xuan/i.test(b.path) ? 0 : 1;
-                        return scoreA - scoreB;
-                    });
-
-                const baseHref = getPageBaseHref();
-                const discovered = [];
-                audioFiles.forEach((file) => {
-                    const encoded = encodePathSegments(file.path);
-                    if (baseHref) {
-                        try {
-                            discovered.push(new URL(encoded, baseHref).href);
-                        } catch (e) {}
+                // Cách 1: Quét toàn bộ cây thư mục (bắt được cả file trong thư mục con)
+                try {
+                    const treeUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/HEAD?recursive=1`;
+                    const res = await fetch(treeUrl, { headers });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && Array.isArray(data.tree)) {
+                            githubApiOk = true;
+                            return rankAndBuildGithubAudioUrls(data.tree, owner, repo);
+                        }
                     }
-                    discovered.push(`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/HEAD/${encoded}`);
-                });
+                } catch (e) {}
 
-                return discovered.filter((url) => !musicQueue.includes(url));
+                // Cách 2: Dự phòng quét thư mục gốc của kho
+                try {
+                    const contentsUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents`;
+                    const res = await fetch(contentsUrl, { headers });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (Array.isArray(data)) {
+                            githubApiOk = true;
+                            return rankAndBuildGithubAudioUrls(data, owner, repo);
+                        }
+                    }
+                } catch (e) {}
+
+                return [];
             } catch (e) {
                 return [];
             }
         }
 
-        // Thử lần lượt từng đường dẫn MP3 khả dĩ
-        async function tryNextMusicCandidate() {
-            if (!customAudioEl || customMusicReady) return;
+        function handleMusicExhausted() {
+            if (customMusicReady || manualFileSelected) return;
 
-            if (musicCandidateIdx >= musicQueue.length) {
-                const extraUrls = await discoverGithubAudioCandidates();
-                if (extraUrls.length > 0) {
-                    musicQueue.push(...extraUrls);
-                } else {
-                    return;
-                }
+            if (isInlinePreviewEnv() && !isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                showAudioStatusPill("Xem thử nội bộ chưa có file MP3", { showPick: true });
+                return;
             }
 
-            if (musicCandidateIdx >= musicQueue.length) return;
+            if (lastMediaErrorCode === 3) {
+                showAudioStatusPill("File nhạc lỗi định dạng hoặc không giải mã được", { showPick: true });
+                console.info("[Nhạc 2027] Lỗi giải mã file âm thanh (MEDIA_ERR_DECODE).");
+                return;
+            }
+
+            if (githubApiOk && githubFoundAudioCount === 0) {
+                showAudioStatusPill("Chưa có file .mp3 trong kho GitHub này", { showPick: true });
+                console.info("[Nhạc 2027] Không tìm thấy file âm thanh nào trên GitHub repo.");
+                return;
+            }
+
+            showAudioStatusPill(`Không tìm thấy file ${CUSTOM_MUSIC_URL}`, { showPick: true });
+            console.info("[Nhạc 2027] Đã thử toàn bộ đường dẫn nhưng chưa tải được MP3.");
+        }
+
+        function attemptPlayCustomAudio(resetTime = false) {
+            if (!customAudioEl || !soundEnabled || !wantCustomPlay) {
+                return;
+            }
+            const activeSrc = customAudioEl.currentSrc || customAudioEl.src;
+            if (!activeSrc) {
+                return;
+            }
+            if (resetTime && customAudioEl.readyState >= 1 && customAudioEl.currentTime > 0) {
+                try {
+                    customAudioEl.currentTime = 0;
+                } catch (e) {}
+            }
+            customAudioEl.muted = false;
+            customAudioEl.volume = 1.0;
 
             try {
-                customAudioEl.src = musicQueue[musicCandidateIdx];
+                const playPromise = customAudioEl.play();
+                if (playPromise && typeof playPromise.then === "function") {
+                    playPromise
+                        .then(() => {
+                            audioStatusDismissed = false;
+                            hideAudioStatusPill();
+                        })
+                        .catch((err) => {
+                            const errName = err && err.name ? err.name : "";
+                            if (errName === "AbortError") {
+                                return;
+                            }
+                            if (errName === "NotSupportedError" && !manualFileSelected) {
+                                musicCandidateIdx++;
+                                loadNextMusicCandidate();
+                                return;
+                            }
+                            if (errName === "NotAllowedError") {
+                                showAudioStatusPill("Trình duyệt đang chặn tự phát nhạc", { showPlay: true, force: true });
+                                console.info("[Nhạc 2027] Bị chặn autoplay — nhấn nút Bật nhạc hoặc chạm màn hình.");
+                                return;
+                            }
+                            if (customMusicReady) {
+                                showAudioStatusPill("Nhấn để phát nhạc nền", { showPlay: true });
+                            }
+                        });
+                }
+            } catch (e) {}
+        }
+
+        function loadNextMusicCandidate() {
+            if (!customAudioEl || customMusicReady || manualFileSelected) return;
+
+            if (musicCandidateIdx >= musicQueue.length) {
+                handleMusicExhausted();
+                return;
+            }
+
+            const candidateUrl = musicQueue[musicCandidateIdx];
+            const myToken = ++loadToken;
+            customAudioEl.dataset.token = String(myToken);
+            try {
+                customAudioEl.src = candidateUrl;
                 customAudioEl.load();
             } catch (e) {
-                musicCandidateIdx++;
-                tryNextMusicCandidate();
+                if (myToken === loadToken) {
+                    musicCandidateIdx++;
+                    loadNextMusicCandidate();
+                }
             }
         }
 
-        // Tự động mở khóa âm thanh ở lần chạm/click/nhấn phím đầu tiên
-        function bindAutoplayUnlock() {
-            const unlockHandler = () => {
-                ensureAudio();
-                wantCustomPlay = true;
-                if (customAudioEl && customAudioEl.paused && (customMusicReady || customAudioEl.src)) {
-                    attemptPlayCustomAudio(false);
-                }
-                if (customAudioEl && !customAudioEl.paused) {
-                    window.removeEventListener("pointerdown", unlockHandler, true);
-                    window.removeEventListener("touchstart", unlockHandler, true);
-                    window.removeEventListener("click", unlockHandler, true);
-                    window.removeEventListener("keydown", unlockHandler, true);
-                }
-            };
+        // Chạy dò song song: HEAD tất cả URL cục bộ + quét API GitHub cùng lúc để không bị trễ
+        async function startMusicDiscoveryFlow() {
+            if (!customAudioEl || discoveryInProgress || customMusicReady || manualFileSelected) return;
 
+            if (isInlinePreviewEnv() && !isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                handleMusicExhausted();
+                return;
+            }
+
+            discoveryInProgress = true;
+            musicQueue = [];
+            musicCandidateIdx = 0;
+
+            try {
+                // Nếu chạy trực tiếp bằng file:// trên máy tính, bỏ qua fetch HEAD (bị chặn CORS)
+                if (window.location.protocol === "file:") {
+                    musicQueue = [...MUSIC_CANDIDATES];
+                    loadNextMusicCandidate();
+                    return;
+                }
+
+                // Nếu người dùng đã điền link tuyệt đối (https://...) ở CUSTOM_MUSIC_URL
+                if (isAbsoluteHttpUrl(CUSTOM_MUSIC_URL)) {
+                    musicQueue = [CUSTOM_MUSIC_URL.trim()];
+                    loadNextMusicCandidate();
+                    return;
+                }
+
+                // Chạy song song HEAD check + quét repo GitHub
+                const headPromise = Promise.all(
+                    MUSIC_CANDIDATES.map(async (url) => ({
+                        url,
+                        status: await checkSameOriginAudioHead(url)
+                    }))
+                );
+                const githubPromise = discoverGithubAudioCandidates();
+
+                const [headResults, githubUrls] = await Promise.all([headPromise, githubPromise]);
+
+                if (manualFileSelected || customMusicReady) return;
+
+                const verifiedUrls = headResults.filter((r) => r.status === "ok").map((r) => r.url);
+                const unknownUrls = headResults.filter((r) => r.status === "unknown").map((r) => r.url);
+
+                const combined = new Set([
+                    ...verifiedUrls,
+                    ...githubUrls,
+                    ...unknownUrls
+                ]);
+
+                musicQueue = Array.from(combined);
+                if (musicQueue.length > 0) {
+                    console.info(`[Nhạc 2027] Tìm thấy ${musicQueue.length} đường dẫn tiềm năng, đang tải:`, musicQueue[0]);
+                    loadNextMusicCandidate();
+                } else {
+                    handleMusicExhausted();
+                }
+            } finally {
+                discoveryInProgress = false;
+            }
+        }
+
+        function unlockHandler() {
+            ensureAudio();
+            if (!wantCustomPlay || !customAudioEl) return;
+            if (customAudioEl.paused && (customMusicReady || customAudioEl.src)) {
+                attemptPlayCustomAudio(false);
+            }
+        }
+
+        function removeAutoplayUnlockListeners() {
+            if (!unlockListenersBound) return;
+            unlockListenersBound = false;
+            window.removeEventListener("pointerdown", unlockHandler, true);
+            window.removeEventListener("touchstart", unlockHandler, true);
+            window.removeEventListener("click", unlockHandler, true);
+            window.removeEventListener("keydown", unlockHandler, true);
+        }
+
+        // Giữ listener mở khóa âm thanh cho tới khi nhạc thực sự phát được
+        function bindAutoplayUnlock() {
+            if (unlockListenersBound) return;
+            unlockListenersBound = true;
             window.addEventListener("pointerdown", unlockHandler, true);
             window.addEventListener("touchstart", unlockHandler, true);
             window.addEventListener("click", unlockHandler, true);
             window.addEventListener("keydown", unlockHandler, true);
         }
 
+        function bindAudioControls() {
+            if (btnAudioAction) {
+                btnAudioAction.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    ensureAudio();
+                    wantCustomPlay = true;
+                    audioStatusDismissed = false;
+                    attemptPlayCustomAudio(false);
+                });
+            }
+
+            if (btnAudioPick && manualMp3Input) {
+                btnAudioPick.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    manualMp3Input.click();
+                });
+
+                manualMp3Input.addEventListener("change", (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file || !customAudioEl) return;
+                    try {
+                        if (manualBlobUrl) {
+                            URL.revokeObjectURL(manualBlobUrl);
+                        }
+                        manualBlobUrl = URL.createObjectURL(file);
+                        manualFileSelected = true;
+                        customMusicReady = true;
+                        wantCustomPlay = true;
+                        audioStatusDismissed = false;
+                        loadToken++;
+                        customAudioEl.dataset.token = String(loadToken);
+                        customAudioEl.src = manualBlobUrl;
+                        customAudioEl.load();
+                        loadedMusicUrl = manualBlobUrl;
+                        hideAudioStatusPill();
+                        attemptPlayCustomAudio(true);
+                        showToast(`Đang phát: ${file.name}`, 2800);
+                    } catch (err) {
+                        showAudioStatusPill("Không thể mở file nhạc đã chọn", { showPick: true, force: true });
+                    }
+                });
+            }
+
+            if (btnAudioClose) {
+                btnAudioClose.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    audioStatusDismissed = true;
+                    hideAudioStatusPill();
+                });
+            }
+        }
+
         function initCustomMusicPreload() {
             if (!customAudioEl) return;
             bindAutoplayUnlock();
+            bindAudioControls();
 
             const onReady = () => {
+                if (customAudioEl.dataset.token !== String(loadToken) && !manualFileSelected) return;
                 if (customMusicReady) return;
                 customMusicReady = true;
                 loadedMusicUrl = customAudioEl.currentSrc || customAudioEl.src;
+                hideAudioStatusPill();
+                console.info("[Nhạc 2027] Đã tải sẵn nhạc:", loadedMusicUrl);
                 if (wantCustomPlay && customAudioEl.paused) {
                     attemptPlayCustomAudio(false);
                 }
@@ -896,13 +1182,27 @@
             customAudioEl.addEventListener("canplay", onReady);
             customAudioEl.addEventListener("canplaythrough", onReady);
 
-            customAudioEl.addEventListener("error", () => {
-                if (customMusicReady) return;
-                musicCandidateIdx++;
-                tryNextMusicCandidate();
+            customAudioEl.addEventListener("playing", () => {
+                hideAudioStatusPill();
+                removeAutoplayUnlockListeners();
             });
 
-            tryNextMusicCandidate();
+            customAudioEl.addEventListener("error", () => {
+                if (manualFileSelected) {
+                    showAudioStatusPill("File nhạc đã chọn không hỗ trợ", { showPick: true, force: true });
+                    return;
+                }
+                if (customAudioEl.dataset.token !== String(loadToken)) return;
+                if (customMusicReady) return;
+
+                if (customAudioEl.error && customAudioEl.error.code) {
+                    lastMediaErrorCode = customAudioEl.error.code;
+                }
+                musicCandidateIdx++;
+                loadNextMusicCandidate();
+            });
+
+            startMusicDiscoveryFlow();
         }
 
         function startMusic(restartFromBeginning = false) {
@@ -915,8 +1215,8 @@
                 if (restartFromBeginning || customAudioEl.paused) {
                     attemptPlayCustomAudio(restartFromBeginning);
                 }
-            } else {
-                tryNextMusicCandidate();
+            } else if (!discoveryInProgress) {
+                startMusicDiscoveryFlow();
             }
         }
 
@@ -1855,7 +2155,7 @@
 
             window.addEventListener("pointerdown", (e) => {
                 if (currentStage !== "video") return;
-                if (e.target && e.target.closest("button, input, label")) return;
+                if (e.target && e.target.closest("button, input, label, #audio-status-pill")) return;
                 ensureAudio();
                 if (customAudioEl && customAudioEl.paused && wantCustomPlay) {
                     attemptPlayCustomAudio(false);
