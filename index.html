@@ -251,6 +251,9 @@
     <canvas id="bg-canvas"></canvas>
     <div class="aurora-glow"></div>
 
+    <!-- Trình phát nhạc MP3 nền (tự động tải sẵn) -->
+    <audio id="bg-music" preload="auto" loop playsinline></audio>
+
     <!-- Thông báo nổi (thay cho alert) -->
     <div id="toast-msg" class="px-5 py-2.5 rounded-full bg-amber-950/90 border border-amber-300/45 text-amber-100 text-xs sm:text-sm shadow-2xl backdrop-blur-md pointer-events-none">
         Đã tải nhạc thành công!
@@ -462,7 +465,15 @@
            ========================================================================= */
         // Đặt file nhạc bạn vừa gửi cùng thư mục với index.html và đổi tên thành "tet-dong-day-remix.mp3"
         // (hoặc dán link trực tiếp file MP3 trên host vào đây) để web tự động phát đúng bài này:
-        const CUSTOM_MUSIC_URL = "tet-dong-day-remix.mp3";
+        const CUSTOM_MUSIC_URL = "./tet-dong-day-remix.mp3";
+        const MUSIC_CANDIDATES = [
+            CUSTOM_MUSIC_URL,
+            "./tet-dong-day-remix.mp3.mp3",
+            encodeURI("./Tết Đong Đầy REMIX Nhạc Hay. [lMquiC0mPcQ] (1).mp3"),
+            "./tet-dong-day-remix.MP3",
+            "./music.mp3",
+            "./nhac.mp3"
+        ];
 
         // Khóa đến đúng 00:00:00 ngày 01/01/2027
         const TARGET_UNLOCK_TIME = new Date(2027, 0, 1, 0, 0, 0).getTime();
@@ -557,8 +568,11 @@
         let audioCtx = null;
         let remixTimer = null;
         let remixStep = 0;
-        let customAudioEl = null;
-        let usingCustomAudio = false;
+        const customAudioEl = document.getElementById("bg-music");
+        let musicCandidateIdx = 0;
+        let customMusicReady = false;
+        let customMusicFailedAll = false;
+        let wantCustomPlay = false;
 
         // Giai điệu Tết Đong Đầy Remix tươi vui, ngũ cung rộn ràng (128 BPM - 16th notes)
         const tetLeadMelody = [
@@ -736,7 +750,7 @@
         }
 
         function tickRemixStep() {
-            if (!soundEnabled || !audioCtx || currentStage !== "video" || !isVideoPlaying || usingCustomAudio) return;
+            if (!soundEnabled || !audioCtx || currentStage !== "video" || !isVideoPlaying || customMusicReady) return;
             try {
                 const now = audioCtx.currentTime;
                 const s = remixStep % 64;
@@ -763,53 +777,82 @@
             remixTimer = setInterval(tickRemixStep, 110);
         }
 
-        function loadCustomMusic(srcUrl, isUserSelected = false) {
+        // Thử lần lượt các tên file MP3 khả dĩ để tự khắc phục lỗi Windows ẩn đuôi .mp3 hoặc giữ tên gốc
+        function tryNextMusicCandidate() {
             if (!customAudioEl) {
-                customAudioEl = new Audio();
-                customAudioEl.loop = true;
+                customMusicFailedAll = true;
+                if (wantCustomPlay && currentStage === "video" && isVideoPlaying) startSynthFallback();
+                return;
             }
-            customAudioEl.onerror = () => {
-                // Tự động dùng nhạc Vinahouse dựng sẵn nếu chưa tìm thấy file MP3 (vd: trong chế độ Preview)
-                usingCustomAudio = false;
-                if (currentStage === "video" && isVideoPlaying) {
+            if (musicCandidateIdx >= MUSIC_CANDIDATES.length) {
+                customMusicReady = false;
+                customMusicFailedAll = true;
+                if (wantCustomPlay && currentStage === "video" && isVideoPlaying) {
                     startSynthFallback();
                 }
-            };
-            customAudioEl.src = srcUrl;
-            usingCustomAudio = true;
-
-            if (soundEnabled && currentStage === "video") {
-                if (remixTimer) {
-                    clearInterval(remixTimer);
-                    remixTimer = null;
-                }
-                customAudioEl.play().catch(() => {
-                    if (!isUserSelected) {
-                        usingCustomAudio = false;
-                        startSynthFallback();
-                    }
-                });
+                return;
             }
+            customAudioEl.src = MUSIC_CANDIDATES[musicCandidateIdx];
+            customAudioEl.load();
+        }
+
+        function initCustomMusicPreload() {
+            if (!customAudioEl) return;
+
+            customAudioEl.addEventListener("canplay", () => {
+                customMusicReady = true;
+                customMusicFailedAll = false;
+                if (wantCustomPlay && soundEnabled && currentStage === "video" && isVideoPlaying) {
+                    if (remixTimer) {
+                        clearInterval(remixTimer);
+                        remixTimer = null;
+                    }
+                    if (customAudioEl.paused) {
+                        customAudioEl.play().catch(() => {});
+                    }
+                }
+            });
+
+            customAudioEl.addEventListener("error", () => {
+                if (customMusicReady) return;
+                musicCandidateIdx++;
+                tryNextMusicCandidate();
+            });
+
+            tryNextMusicCandidate();
         }
 
         function startMusic() {
             stopMusic();
             ensureAudio();
+            wantCustomPlay = true;
 
-            if (CUSTOM_MUSIC_URL && !usingCustomAudio) {
-                loadCustomMusic(CUSTOM_MUSIC_URL, false);
-                return;
-            }
-
-            if (usingCustomAudio && customAudioEl) {
-                if (soundEnabled) customAudioEl.play().catch(() => {});
-                return;
+            if (customAudioEl && !customMusicFailedAll) {
+                if (customMusicReady) {
+                    customAudioEl.currentTime = 0;
+                    customAudioEl.volume = 1.0;
+                    const p = customAudioEl.play();
+                    if (p && typeof p.catch === "function") {
+                        p.catch(() => {
+                            startSynthFallback();
+                        });
+                    }
+                    return;
+                } else {
+                    customAudioEl.volume = 1.0;
+                    const p = customAudioEl.play();
+                    if (p && typeof p.catch === "function") {
+                        p.catch(() => {});
+                    }
+                    return;
+                }
             }
 
             startSynthFallback();
         }
 
         function stopMusic() {
+            wantCustomPlay = false;
             if (remixTimer) {
                 clearInterval(remixTimer);
                 remixTimer = null;
@@ -912,9 +955,9 @@
             isVideoPlaying = true;
             activeSceneKey = null;
             lastFrameTime = performance.now();
+            startMusic();
             rebuildFloatingWishes(userName);
             setMorphTarget("scatter");
-            startMusic();
         }
 
         nameForm.addEventListener("submit", (e) => {
@@ -1651,6 +1694,7 @@
         // Khởi chạy toàn bộ ứng dụng sau khi trang tải xong
         window.onload = function () {
             initThreeScene();
+            initCustomMusicPreload();
             checkInitialUnlock();
             lastFrameTime = performance.now();
             requestAnimationFrame(animate);
